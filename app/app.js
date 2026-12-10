@@ -30,7 +30,8 @@
       crop: 'Crop', date: 'Date', kind: 'What was applied', amount: 'Amount', organic: 'Organic or natural input', note: 'Note (optional)', kg: 'Harvest weight (kg)',
       photo: 'Take a photo of the row', photoHint: 'Opens the camera on a phone. The time and, if you allow it, the location are saved with the photo.',
       checks: 'Checklist', healthy: 'Plants look healthy', pests: 'No pests or disease seen', irrigation: 'Irrigation working', sensorOk: 'Sensor in place and working',
-      location: 'Add my location to this visit', saved: 'Saved to the row\'s record', rowFor: 'Row for', lang: 'العربية'
+      location: 'Add my location to this visit', saved: 'Saved to the row\'s record', rowFor: 'Row for', lang: 'العربية',
+      rowDays: 'Row day requests', rowDayFor: 'guests from', confirmDay: 'Confirm row day'
     },
     ar: {
       farmTitle: 'المزرعة', farmLead: 'اقبل حجوزات المطاعم وسجّل العمل في كل صف.', youAre: 'أنت', requests: 'طلبات جديدة', noRequests: 'لا توجد طلبات جديدة الآن.',
@@ -41,7 +42,8 @@
       crop: 'المحصول', date: 'التاريخ', kind: 'ما الذي أُضيف', amount: 'الكمية', organic: 'مادة عضوية أو طبيعية', note: 'ملاحظة (اختياري)', kg: 'وزن الحصاد (كغ)',
       photo: 'التقط صورة للصف', photoHint: 'تفتح الكاميرا على الهاتف. يُحفظ الوقت، والموقع إذا سمحت، مع الصورة.',
       checks: 'قائمة الفحص', healthy: 'النباتات بحالة جيدة', pests: 'لا آفات أو أمراض', irrigation: 'الري يعمل', sensorOk: 'الحساس في مكانه ويعمل',
-      location: 'أضف موقعي إلى هذه الزيارة', saved: 'حُفظ في سجل الصف', rowFor: 'صف لـ', lang: 'English'
+      location: 'أضف موقعي إلى هذه الزيارة', saved: 'حُفظ في سجل الصف', rowFor: 'صف لـ', lang: 'English',
+      rowDays: 'طلبات يوم الصف', rowDayFor: 'ضيوف من', confirmDay: 'تأكيد يوم الصف'
     }
   };
   const tr = k => (T[db.ui.lang] || T.en)[k] || T.en[k] || k;
@@ -222,6 +224,8 @@
         return `<b>Row keeper visit</b> · ${bad.length ? `<span class="pill sand">${bad.length} issue${bad.length > 1 ? 's' : ''} flagged</span>` : '<span class="pill green">all checks passed</span>'}${d.photo ? ' · photo' : ''}${d.geo ? ` · location ${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)}` : ''}${d.note ? '<br>' + esc(d.note) : ''}`;
       }
       case 'harvest': return `<b>Harvest</b> ${esc(d.crop)} · ${Number(d.kg).toFixed(1)} kg`;
+      case 'rowday': return `<b>Row day requested</b> · ${esc(d.date)} · ${Number(d.guests)} guests (chef, team and diners)${d.note ? ' · ' + esc(d.note) : ''}`;
+      case 'rowday-confirmed': return `<b>Row day confirmed by the farm</b> · ${esc(d.date)} · row keeper guides the visit`;
       case 'delivered': return `<b>Delivery received</b> by the restaurant${d.note ? ' · ' + esc(d.note) : ''}`;
       default: return `<b>${esc(e.type)}</b>`;
     }
@@ -240,7 +244,7 @@
         <div>
           <div class="kicker">Tatweer Hackathon · Track 2: Community</div>
           <h1>Your restaurant's own row on a Liwa farm</h1>
-          <p class="lead">A Dubai or Abu Dhabi restaurant rents a growing row on a Liwa family farm. The farm grows the chef's choice for a guaranteed monthly fee, a young person from Liwa keeps the row's record, and the chef follows it live: sensor readings, dated photos and a record nobody can quietly change.</p>
+          <p class="lead">A Dubai or Abu Dhabi restaurant rents a growing row on a Liwa family farm. The farm grows the chef's choice for a guaranteed monthly fee, a young person from Liwa keeps the row's record, and the chef follows it live with dated photos and a tamper-evident record. Each season ends with a <b>row day</b>: the chef brings their team and diners to Liwa to harvest their own row.</p>
           <div class="btns"><a class="btn primary" href="#/restaurant">Try it as a restaurant</a><a class="btn" href="#/about">How this prototype works</a></div>
         </div>
         <div class="card">
@@ -250,6 +254,7 @@
             <li><span>The farm family accepts, plants and logs every input.</span></li>
             <li><span>A row keeper from Liwa visits, takes in-app photos and checks the sensor.</span></li>
             <li><span>The harvest travels chilled to the kitchen every week.</span></li>
+            <li><span>On a row day, the chef, team and diners visit the farm and harvest their row.</span></li>
             <li><span>The fee is split between the farm, the row keeper, delivery and the platform.</span></li>
           </ol>
         </div>
@@ -386,6 +391,8 @@
 
       ${role === 'restaurant' && canConfirm ? `<div class="card section no-print" style="border-color:#c6dfcd"><div class="row-head"><div><h3>Harvest on its way</h3><div class="muted">${esc(lastHarvest.data.crop)} · ${Number(lastHarvest.data.kg).toFixed(1)} kg, harvested ${fmtDate(lastHarvest.t)}</div></div><button class="btn primary" id="confirm">Confirm delivery received</button></div></div>` : ''}
 
+      ${rowDayBlock(r, role, st)}
+
       <section class="section card"><div class="row-head"><h2>Soil, live</h2><span class="muted" id="simnote"></span></div><div id="sensors">${sensorBlock(id)}</div></section>
 
       <section class="section card"><h2>Photos from the row</h2>
@@ -398,10 +405,24 @@
 
       <section class="section card">
         <div class="row-head"><h2>The row's record</h2><button class="btn small no-print" id="verify">Check the record</button></div>
-        <p class="muted" style="margin-top:0">Every entry is sealed with a fingerprint of the entry before it. If anyone changes an old entry, the check below fails and shows where.</p>
+        <p class="muted" style="margin-top:0">Tamper-evident: every entry carries a fingerprint of the entry before it, so if an old entry is edited the check below fails and shows where. It proves entries were not changed after saving, not that they were true when entered; in this prototype the record lives on this device only.</p>
         <p id="verifyout" aria-live="polite"></p>
         <ol class="record">${L.slice().reverse().map(e => `<li><div><time datetime="${e.t}">${fmtTime(e.t)}</time><div class="who">${WHO[e.by] || esc(e.by)}${e.data && e.data.demo ? ' · demo' : ''}</div></div><div>${describe(e)}<div class="hash">#${e.i} · ${e.hash.slice(0, 16)}…</div></div></li>`).join('')}</ol>
       </section>`;
+  }
+
+  function rowDayBlock(r, role, st) {
+    if (!['accepted', 'growing', 'harvesting'].includes(st)) return '';
+    const L = logOf(r.id);
+    const req = L.filter(e => e.type === 'rowday').at(-1);
+    const conf = req && L.find(e => e.type === 'rowday-confirmed' && e.i > req.i);
+    const status = req ? (conf ? `<span class="pill green">Confirmed for ${esc(req.data.date)}</span>` : `<span class="pill sand">Requested for ${esc(req.data.date)}, waiting for the farm</span>`) : '';
+    const form = role === 'restaurant' && !(req && !conf) ? `<form id="rowdayform" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end;margin-top:12px">
+        <label class="field" style="margin:0"><span>Date</span><input type="date" name="date" required></label>
+        <label class="field" style="margin:0"><span>Guests</span><input type="number" name="guests" min="1" max="40" value="8" required></label>
+        <label class="field" style="margin:0"><span>Note (optional)</span><input type="text" name="note" placeholder="Harvest lunch for regulars"></label>
+        <button class="btn primary" type="submit">Request a row day</button></form>` : '';
+    return `<section class="section card no-print"><div class="row-head"><div><h2>Row day: visit your row</h2><p class="muted" style="margin:0">Bring your team and diners to Liwa to harvest the row with the farm family. The row keeper guides the visit.</p></div>${status}</div>${form}</section>`;
   }
 
   function bindRow(id) {
@@ -419,6 +440,17 @@
     });
     const c = document.getElementById('confirm');
     if (c) c.addEventListener('click', () => { addEntry(id, 'delivered', 'restaurant', { note: 'Received.' }); toast('Delivery confirmed and added to the record.'); render(); });
+    const rd = document.getElementById('rowdayform');
+    if (rd) {
+      rd.date.min = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+      rd.addEventListener('submit', ev => {
+        ev.preventDefault();
+        const guests = parseInt(rd.guests.value, 10);
+        if (!rd.date.value || !(guests > 0)) { toast('Choose a date and the number of guests.'); return; }
+        addEntry(id, 'rowday', 'restaurant', { date: rd.date.value, guests, note: rd.note.value.trim() });
+        toast('Row day requested. Switch to Farm to confirm it.'); render();
+      });
+    }
     if (['growing', 'harvesting'].includes(statusOf(id))) {
       document.getElementById('simnote').innerHTML = 'Simulated sensor: a new reading every 5 seconds';
       startSim(id, () => { const el = document.getElementById('sensors'); if (el) el.innerHTML = sensorBlock(id); else stopSim(); });
@@ -438,6 +470,7 @@
         <div class="en">Grown for us in Liwa</div>
         <p>${esc(r.crops.join(' · '))}</p>
         <p>Grown for <b>${esc(r.restaurant)}</b> on <b>${esc(f.name)}</b>, ${esc(f.area)}, Al Dhafra.</p>
+        <p>Our diners can join us in Liwa on a row day to harvest it with the farm family. Ask your server.</p>
         <p class="muted">Follow this row live: ${esc(link)}</p>
       </div>
       <div class="btns section no-print"><button class="btn primary" onclick="window.print()">Print</button><button class="btn" id="copy">Copy the words</button></div>`;
@@ -458,6 +491,7 @@
     const f = farmOf(db.ui.farmId) || db.farms[0];
     const rows = db.rows.filter(r => r.farmId === f.id);
     const req = rows.filter(r => statusOf(r.id) === 'requested');
+    const days = rows.map(r => { const L = logOf(r.id); const q = L.filter(e => e.type === 'rowday').at(-1); return q && !L.find(e => e.type === 'rowday-confirmed' && e.i > q.i) ? { r, q } : null; }).filter(Boolean);
     const mine = rows.filter(r => !['requested', 'declined'].includes(statusOf(r.id)));
     return `<div dir="${db.ui.lang === 'ar' ? 'rtl' : 'ltr'}" lang="${db.ui.lang}">
       <div class="row-head"><div><div class="kicker">${tr('farmTitle')}</div><h1>${esc(f.name)}</h1><p class="lead">${tr('farmLead')}</p></div>${langButton()}</div>
@@ -466,6 +500,7 @@
         ${req.length ? `<div class="grid grid-2">${req.map(r => `<div class="card"><h3><bdi>${esc(r.restaurant)}</bdi></h3><div class="muted"><bdi>${esc(r.crops.join(', '))}</bdi> · ${r.plan === 'trial' ? '4 weeks' : 'season'} · ${esc(r.deliveryDay)}</div>
           <div class="btns" style="margin-top:12px"><button class="btn primary" data-accept="${r.id}">${tr('accept')}</button><button class="btn danger" data-decline="${r.id}">${tr('decline')}</button></div></div>`).join('')}</div>` : `<div class="empty">${tr('noRequests')}</div>`}
       </section>
+      ${days.length ? `<section class="section"><h2>${tr('rowDays')}</h2><div class="grid grid-2">${days.map(({ r, q }) => `<div class="card"><h3><bdi>${esc(q.data.date)}</bdi> · ${Number(q.data.guests)} ${tr('rowDayFor')} <bdi>${esc(r.restaurant)}</bdi></h3><div class="muted"><bdi>${esc(r.label)}</bdi>${q.data.note ? ' · <bdi>' + esc(q.data.note) + '</bdi>' : ''}</div><div class="btns" style="margin-top:12px"><button class="btn primary" data-confirmday="${r.id}">${tr('confirmDay')}</button></div></div>`).join('')}</div></section>` : ''}
       <section class="section"><h2>${tr('yourRows')}</h2>
         ${mine.length ? `<div class="grid grid-2">${mine.map(r => `<div class="card"><h3><bdi>${esc(r.label)}</bdi> · ${tr('rowFor')} <bdi>${esc(r.restaurant)}</bdi></h3><div class="muted">${esc(r.crops.join(', '))} · ${STATUS_LABEL[statusOf(r.id)]}</div>
           <div class="btns" style="margin-top:12px"><a class="btn" href="#/log/${r.id}/planted">${tr('logPlanting')}</a><a class="btn" href="#/log/${r.id}/input">${tr('logInput')}</a><a class="btn primary" href="#/log/${r.id}/harvest">${tr('logHarvest')}</a><a class="btn small" href="#/row/${r.id}">${tr('view')}</a></div></div>`).join('')}</div>` : `<div class="empty">${tr('noRows')}</div>`}
@@ -480,6 +515,10 @@
       r.label = 'Row ' + (n + 2);
       addEntry(r.id, 'accepted', 'farm', { farm: f.name, row: r.label });
       toast('Accepted. Log the planting when it goes in.'); render();
+    }));
+    document.querySelectorAll('[data-confirmday]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.confirmday; const q = logOf(id).filter(e => e.type === 'rowday').at(-1);
+      addEntry(id, 'rowday-confirmed', 'farm', { date: q.data.date }); toast('Row day confirmed and added to the record.'); render();
     }));
     document.querySelectorAll('[data-decline]').forEach(b => b.addEventListener('click', () => {
       const r = rowOf(b.dataset.decline); const f = farmOf(r.farmId); f.rowsFree += 1;
@@ -593,7 +632,8 @@
         <div class="card"><h2>Real in this prototype</h2><ul>
           <li>Booking a row, the farm accepting it, and every log entry</li>
           <li>Photos taken from the phone camera, with time and optional location</li>
-          <li>The sealed record: each entry carries a SHA-256 fingerprint of the one before</li>
+          <li>Row days: the restaurant requests a visit to its row and the farm confirms it</li>
+          <li>The tamper-evident record: each entry carries a SHA-256 fingerprint of the one before</li>
           <li>Farm and row-keeper screens in English and Arabic</li>
           <li>The menu card and a downloadable record for each row</li></ul></div>
         <div class="card"><h2>Simulated or placeholder</h2><ul>
@@ -601,7 +641,8 @@
           <li>Farms, restaurants and the first demo row</li>
           <li>Prices: illustrative until set from interviews</li>
           <li>Payments and delivery are not processed</li>
-          <li>Data lives in this browser only; there is no shared server yet</li></ul></div>
+          <li>Data lives in this browser only; there is no shared server yet, so one person plays every role</li>
+          <li>The record proves entries were not changed after saving, not that they were true; a shared server keeping a copy of each fingerprint is needed before a farm could not rewrite the whole chain</li></ul></div>
       </div>
       <section class="section card"><h2>Pricing assumptions (AED)</h2><p class="muted" style="margin-top:0">Change these to test a price. They update every fee shown in the app.</p>
         <form id="priceform" class="grid grid-3">
