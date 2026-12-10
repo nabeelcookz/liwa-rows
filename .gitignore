@@ -1,0 +1,5 @@
+# keep contact details and raw recordings out of the public repository
+contacts*
+*.mp4
+*.mov
+.DS_Store
