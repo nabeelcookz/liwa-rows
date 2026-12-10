@@ -12,21 +12,25 @@ Tatweer Hackathon Edition 2 · Track 2: Community ("From visitors to opportunity
 - **Liwa farm families** earn a guaranteed monthly fee for each rented row, instead of waiting to sell a harvest.
 - **Young people from Liwa** are paid per visit as row keepers, who keep each row's photo record.
 - **The region** gains money from Dubai and Abu Dhabi every month of the season, long after festival visitors leave.
+- **Visitors come back outside festival season:** each rented row ends its season with a **row day**, when the chef brings their team and diners to Liwa to harvest it with the farm family. Every restaurant that rents a row is a reason for its regulars to visit Al Dhafra.
 
 ## 2. The problem
 
-Most of the value of visits to Al Dhafra leaves when the visitors do. Liwa farms mostly earn when they sell a harvest. Restaurants in Dubai and Abu Dhabi already pay more for local, traceable produce ([MICHELIN Guide](https://guide.michelin.com/ae-du/en/article/features/michelin-restaurant-chefs-who-are-championing-local-produce-in-dubai)), but a chef cannot check a farm four hours away, and a small Liwa farm has no simple way to sell to them.
+Most of the value of visits to Al Dhafra leaves when the visitors do. Liwa farms mostly earn when they sell a harvest. Some of Dubai's best-known restaurants already make UAE-grown produce part of their story; one Bib Gourmand restaurant says it sources over 95% of its ingredients in the UAE and visits its farms ([MICHELIN Guide, sponsored feature with Dubai Tourism, March 2023](https://guide.michelin.com/ae-du/en/article/features/michelin-restaurant-chefs-who-are-championing-local-produce-in-dubai)). Whether chefs would pay a premium for a row grown to order is what our interviews must test. A chef cannot easily check a farm four hours away, and a small Liwa farm has no simple way to sell to them.
 
 ## 3. What Liwa Rows does
 
 1. **A chef books a row** on a Liwa farm, chooses up to 3 crops and a plan (4-week trial or full season), and pays monthly.
 2. **The farm family accepts,** plants it and logs every input in the app (English and Arabic).
 3. **A row keeper from Liwa visits** several times a week, takes photos inside the app with the time and location, and ticks a checklist.
-4. **A sensor in the soil** reports moisture, temperature and salinity every 30 minutes.
+4. **(Planned) a sensor in the soil** reports moisture, temperature and salinity. In the prototype these readings are simulated and labelled as such; the firmware is written but not tested on hardware.
 5. **The harvest travels chilled** to the kitchen every week, and the chef confirms it in the app.
 6. **The chef follows everything** on the row's live page, and prints a "Grown for us in Liwa" menu card.
+7. **Row day:** the restaurant books a visit to its row for its team and diners, the farm confirms it, and the row keeper guides the visit. The menu card invites diners to join.
 
-**The record cannot be quietly changed.** Every entry in a row's record carries a SHA-256 fingerprint that includes the fingerprint of the entry before it. Changing any old entry breaks the chain, and the app shows exactly which entry was changed. The "How this prototype works" page has a button that tampers with a record so you can watch the check catch it.
+**The record is tamper-evident.** Every entry in a row's record carries a SHA-256 fingerprint that includes the fingerprint of the entry before it. Editing an old entry breaks the chain, and the app shows exactly which entry was changed. The "How this prototype works" page has a button that tampers with a record so you can watch the check catch it.
+
+**Honest limits:** the chain proves entries were not edited after saving; it does not prove they were true (a keeper could still photograph the wrong row). In this prototype the record lives in one browser, so someone with access could rebuild the whole chain. The fix is the shared server: it keeps its own copy of each fingerprint as entries arrive, so the farm, keeper and restaurant can no longer rewrite history on their own device.
 
 ## 4. The working core (Milestone 3)
 
@@ -35,13 +39,29 @@ Most of the value of visits to Al Dhafra leaves when the visitors do. Liwa farms
 | Restaurant view: book a row, see the fee, follow the row, confirm delivery, menu card | `app/` | Working |
 | Farm view: accept bookings, log planting, inputs and harvests, English and Arabic | `app/` | Working |
 | Row keeper view: visit checklist, in-app photo, optional location, English and Arabic | `app/` | Working |
-| Sealed record with tamper check, downloadable as JSON | `app/` | Working |
+| Tamper-evident record with tamper check, downloadable as JSON | `app/` | Working |
+| Row day: restaurant requests a visit, farm confirms, menu card invites diners | `app/` | Working |
 | Soil sensor readings on the row page | `app/` | Simulated |
 | ESP32 sensor firmware and parts list | `firmware/` | Written, not yet tested on hardware |
 | Shared server so several phones see the same row | Not built | Planned: the prototype saves data in one browser |
 | Payments and delivery | Not built | Planned |
 
 **Assumptions in the prototype:** prices are illustrative (AED 600 row value, AED 300 premium, AED 40 per row-keeper visit × 12, AED 250 delivery share, 12% platform fee) and can be changed on the "How this prototype works" page. Sensor readings follow a simple daily pattern: irrigation at 06:00, soil temperature peaking in the afternoon, salinity drifting slowly.
+
+### Money per row (illustrative, per month)
+
+| | Season row | 4-week trial |
+| --- | --- | --- |
+| Farm: row's normal market value | AED 600 | AED 600 |
+| Farm: grow-to-order premium | AED 300 | AED 300 |
+| Row keeper: 12 visits × AED 40 | AED 480 | AED 480 |
+| Delivery: share of a weekly chilled run | AED 250 | AED 250 |
+| Platform fee (12%) | AED 196 | AED 196 |
+| Trial discount (25%) | | − AED 456 |
+| **Restaurant pays** | **AED 1,826** | **AED 1,369** |
+| **Stays in Liwa (farm + keeper)** | **AED 1,380** | **AED 1,380** |
+
+These are our guesses, not quotes. In the trial the platform absorbs the discount, so the farm and keeper are paid the same and the platform loses about AED 260 per trial month: a deliberate cost of winning a restaurant. The biggest open question is whether a chef will pay about AED 1,800 a month for one row: the interviews in `proof/interviews/` test that. If chefs will not, the levers are fewer keeper visits, shorter rows, or a row shared by two restaurants.
 
 ## 5. Proof
 
@@ -56,14 +76,14 @@ Most of the value of visits to Al Dhafra leaves when the visitors do. Liwa farms
 
 ## 6. What already exists
 
-Connecting UAE farms with restaurants already exists. Our difference is narrower: a row grown to order for one restaurant, on Al Dhafra farms, with a record of how it was grown that cannot be quietly changed. Full comparison: [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
+Connecting UAE farms with restaurants already exists. Our difference is narrower: a row grown to order for one restaurant, on Al Dhafra farms, with a tamper-evident record of how it was grown and a row day that brings the restaurant's diners to Liwa. Full comparison: [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
 
 ## 7. Sustainability
 
 - **Who pays:** restaurants pay monthly.
 - **Where the money goes:** the farm family, the row keeper and delivery are paid from that fee, and the platform keeps a small percentage.
 - **Running costs:** a static website plus one sensor kit per row.
-- **Risks:** Liwa's summer heat (use greenhouse bays or pause), the long drive to Dubai (one shared chilled run a week), and food-safety rules (work only with farms that already sell legally).
+- **Risks:** Liwa's summer heat (use greenhouse bays or pause), the long drive to Dubai (one shared chilled run a week), and food-safety rules: work only with farms that already sell legally, and confirm with the Abu Dhabi Agriculture and Food Safety Authority (ADAFSA) what a small farm needs to supply restaurants (TODO).
 
 ## 8. Run it yourself
 
