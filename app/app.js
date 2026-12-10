@@ -1,0 +1,665 @@
+/* Liwa Rows prototype: a restaurant rents a growing row on a Liwa family farm and follows it live.
+   Runs entirely in the browser. Data is stored in localStorage on this device only. */
+(function () {
+  'use strict';
+
+  const STORE = 'liwa-rows-v1';
+  const DAY = 864e5;
+  const $app = document.getElementById('app');
+
+  /* ---------- helpers ---------- */
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtDate = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtTime = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const aed = n => 'AED ' + Math.round(n).toLocaleString('en-US');
+  const uid = p => p + Math.random().toString(36).slice(2, 8);
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 2800);
+  }
+
+  /* ---------- language for farm and row-keeper screens ---------- */
+  const T = {
+    en: {
+      farmTitle: 'Farm', farmLead: 'Accept restaurant bookings and log the work on each row.', youAre: 'You are', requests: 'New requests', noRequests: 'No new requests right now.',
+      accept: 'Accept', decline: 'Decline', yourRows: 'Rows you grow', noRows: 'No rows yet. Accepted requests appear here.',
+      logPlanting: 'Log planting', logInput: 'Log water or input', logHarvest: 'Log harvest', view: 'View row page',
+      keeperTitle: 'Row keeper', keeperLead: 'Visit each row, take photos in the app and check the sensor. Each visit is added to the row\'s record.',
+      startVisit: 'Start visit', lastVisit: 'Last visit', never: 'never', save: 'Save to record', cancel: 'Cancel',
+      crop: 'Crop', date: 'Date', kind: 'What was applied', amount: 'Amount', organic: 'Organic or natural input', note: 'Note (optional)', kg: 'Harvest weight (kg)',
+      photo: 'Take a photo of the row', photoHint: 'Opens the camera on a phone. The time and, if you allow it, the location are saved with the photo.',
+      checks: 'Checklist', healthy: 'Plants look healthy', pests: 'No pests or disease seen', irrigation: 'Irrigation working', sensorOk: 'Sensor in place and working',
+      location: 'Add my location to this visit', saved: 'Saved to the row\'s record', rowFor: 'Row for', lang: 'العربية'
+    },
+    ar: {
+      farmTitle: 'المزرعة', farmLead: 'اقبل حجوزات المطاعم وسجّل العمل في كل صف.', youAre: 'أنت', requests: 'طلبات جديدة', noRequests: 'لا توجد طلبات جديدة الآن.',
+      accept: 'قبول', decline: 'رفض', yourRows: 'الصفوف التي تزرعها', noRows: 'لا توجد صفوف بعد. تظهر الطلبات المقبولة هنا.',
+      logPlanting: 'تسجيل الزراعة', logInput: 'تسجيل الري أو التسميد', logHarvest: 'تسجيل الحصاد', view: 'صفحة الصف',
+      keeperTitle: 'مسؤول الصف', keeperLead: 'زر كل صف، والتقط الصور من التطبيق، وافحص الحساس. تُضاف كل زيارة إلى سجل الصف.',
+      startVisit: 'ابدأ الزيارة', lastVisit: 'آخر زيارة', never: 'لم تتم', save: 'حفظ في السجل', cancel: 'إلغاء',
+      crop: 'المحصول', date: 'التاريخ', kind: 'ما الذي أُضيف', amount: 'الكمية', organic: 'مادة عضوية أو طبيعية', note: 'ملاحظة (اختياري)', kg: 'وزن الحصاد (كغ)',
+      photo: 'التقط صورة للصف', photoHint: 'تفتح الكاميرا على الهاتف. يُحفظ الوقت، والموقع إذا سمحت، مع الصورة.',
+      checks: 'قائمة الفحص', healthy: 'النباتات بحالة جيدة', pests: 'لا آفات أو أمراض', irrigation: 'الري يعمل', sensorOk: 'الحساس في مكانه ويعمل',
+      location: 'أضف موقعي إلى هذه الزيارة', saved: 'حُفظ في سجل الصف', rowFor: 'صف لـ', lang: 'English'
+    }
+  };
+  const tr = k => (T[db.ui.lang] || T.en)[k] || T.en[k] || k;
+
+  /* ---------- data ---------- */
+  const PRICE_DEFAULTS = { rowValue: 600, premium: 300, keeperPerVisit: 40, visitsPerMonth: 12, deliveryShare: 250, platformPct: 12, trialDiscountPct: 25 };
+
+  function canon(e) { return JSON.stringify({ i: e.i, t: e.t, type: e.type, by: e.by, data: e.data }); }
+  function chain(list, type, by, data, t) {
+    const prev = list.length ? list.at(-1).hash : 'GENESIS';
+    const e = { i: list.length, t: t || new Date().toISOString(), type, by, data };
+    e.prev = prev; e.hash = window.sha256(prev + canon(e));
+    list.push(e); return e;
+  }
+
+  function simulateReading(time, ec0) {
+    const d = new Date(time);
+    const hour = d.getHours() + d.getMinutes() / 60;
+    const sinceIrrigation = ((hour - 6) + 24) % 24; // irrigation at 06:00 each day
+    const moisture = 34 - Math.min(sinceIrrigation, 22) * 0.62 + (Math.sin(time / 3.7e6) * 0.8);
+    const temp = 21 + 5 * Math.sin((hour - 9) / 24 * 2 * Math.PI) + Math.sin(time / 9.1e6) * 0.6;
+    const ec = ec0 + Math.sin(time / 2.1e8) * 0.15 + (sinceIrrigation / 24) * 0.25;
+    return { t: new Date(time).toISOString(), moisture: +moisture.toFixed(1), tempC: +temp.toFixed(1), ec: +ec.toFixed(2), simulated: true };
+  }
+
+  function seed() {
+    const now = Date.now();
+    const db = {
+      version: 1,
+      ui: { role: 'restaurant', lang: 'en', farmId: 'f1', restaurant: 'Demo restaurant, Dubai' },
+      prices: { ...PRICE_DEFAULTS },
+      farms: [
+        { id: 'f1', name: 'Demo farm A', area: "Mezaira'a, Liwa", note: 'Family farm with open field and one greenhouse.', crops: ['Cherry tomatoes', 'Cucumbers', 'Rocket (jarjeer)', 'Mint', 'Coriander', 'Okra', 'Zucchini'], rowsFree: 4, rowLength: 30 },
+        { id: 'f2', name: 'Demo farm B', area: 'Hamim, Liwa', note: 'Family farm, open field, date palms on the border.', crops: ['Heritage tomatoes', 'Capsicum', 'Eggplant', 'Dill', 'Lettuce'], rowsFree: 2, rowLength: 25 },
+        { id: 'f3', name: 'Demo farm C', area: 'Arada, Liwa', note: 'Family farm with a shade-net house.', crops: ['Rocket (jarjeer)', 'Purslane (baqla)', 'Mint', 'Radish', 'Spinach'], rowsFree: 3, rowLength: 30 }
+      ],
+      rows: [],
+      logs: {},
+      sensor: {}
+    };
+    const start = now - 23 * DAY;
+    const r = { id: 'r1', farmId: 'f1', label: 'Row 3', restaurant: 'Demo restaurant, Dubai', crops: ['Rocket (jarjeer)', 'Cherry tomatoes'], plan: 'season', deliveryDay: 'Thursday', created: new Date(start).toISOString(), demo: true };
+    db.rows.push(r);
+    const L = db.logs.r1 = [];
+    const at = d => new Date(start + d * DAY + 9 * 3600e3).toISOString();
+    chain(L, 'booked', 'restaurant', { restaurant: r.restaurant, crops: r.crops, plan: 'season', deliveryDay: 'Thursday', demo: true }, at(0));
+    chain(L, 'accepted', 'farm', { farm: 'Demo farm A', row: 'Row 3', demo: true }, at(1));
+    chain(L, 'planted', 'farm', { crop: 'Rocket (jarjeer)', note: 'Direct-sown', demo: true }, at(2));
+    chain(L, 'planted', 'farm', { crop: 'Cherry tomatoes', note: 'Seedlings transplanted', demo: true }, at(2));
+    chain(L, 'input', 'farm', { kind: 'Compost', amount: '40 kg', organic: true, demo: true }, at(3));
+    chain(L, 'visit', 'keeper', { checks: { healthy: true, pests: true, irrigation: true, sensorOk: true }, note: 'Germination even along the row.', demo: true }, at(8));
+    chain(L, 'input', 'farm', { kind: 'Neem oil spray', amount: '2 L', organic: true, demo: true }, at(12));
+    chain(L, 'visit', 'keeper', { checks: { healthy: true, pests: false, irrigation: true, sensorOk: true }, note: 'A few aphids on two tomato plants; farm sprayed neem oil.', demo: true }, at(12));
+    chain(L, 'harvest', 'farm', { crop: 'Rocket (jarjeer)', kg: 3.8, demo: true }, at(21));
+    chain(L, 'delivered', 'restaurant', { note: 'Received in good condition.', demo: true }, new Date(start + 21 * DAY + 17 * 3600e3).toISOString());
+    const S = db.sensor.r1 = [];
+    for (let t = now - 7 * DAY; t <= now; t += 3 * 3600e3) S.push(simulateReading(t, 2.4));
+    return db;
+  }
+
+  function load() {
+    try { const raw = localStorage.getItem(STORE); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(db)); return true; }
+    catch (e) { toast('Could not save. The browser storage may be full: remove some photos or reset the demo.'); return false; }
+  }
+  let db = load() || seed();
+  db.ui = db.ui || {}; db.prices = { ...PRICE_DEFAULTS, ...(db.prices || {}) };
+  save();
+
+  const farmOf = id => db.farms.find(f => f.id === id);
+  const rowOf = id => db.rows.find(r => r.id === id);
+  const logOf = id => (db.logs[id] = db.logs[id] || []);
+
+  function addEntry(rowId, type, by, data) { const e = chain(logOf(rowId), type, by, data); save(); return e; }
+
+  function verify(rowId) {
+    let prev = 'GENESIS';
+    for (const e of logOf(rowId)) {
+      if (e.prev !== prev) return { ok: false, at: e.i, why: 'the link to the entry before it is broken' };
+      if (window.sha256(prev + canon(e)) !== e.hash) return { ok: false, at: e.i, why: 'it was changed after it was saved' };
+      prev = e.hash;
+    }
+    return { ok: true, count: logOf(rowId).length, last: prev };
+  }
+
+  function statusOf(rowId) {
+    const types = logOf(rowId).map(e => e.type);
+    if (types.includes('declined')) return 'declined';
+    if (types.includes('harvest')) return 'harvesting';
+    if (types.includes('planted')) return 'growing';
+    if (types.includes('accepted')) return 'accepted';
+    return 'requested';
+  }
+  const STATUS_LABEL = { requested: 'Waiting for the farm', accepted: 'Accepted, not planted yet', growing: 'Growing', harvesting: 'Harvesting', declined: 'Declined by the farm' };
+  const STEPS = ['requested', 'accepted', 'growing', 'harvesting'];
+  const STEP_LABEL = { requested: 'Requested', accepted: 'Accepted', growing: 'Growing', harvesting: 'Harvesting' };
+
+  function fee(plan) {
+    const p = db.prices;
+    const parts = [
+      ['Farm: row\'s normal market value', p.rowValue],
+      ['Farm: grow-to-order premium', p.premium],
+      [`Row keeper: ${p.visitsPerMonth} visits × ${aed(p.keeperPerVisit)}`, p.keeperPerVisit * p.visitsPerMonth],
+      ['Delivery: share of the weekly chilled run', p.deliveryShare]
+    ];
+    const base = parts.reduce((s, x) => s + x[1], 0);
+    const platform = base * p.platformPct / 100;
+    parts.push([`Platform fee (${p.platformPct}%)`, platform]);
+    let total = base + platform;
+    let discount = 0;
+    if (plan === 'trial') { discount = total * p.trialDiscountPct / 100; total -= discount; }
+    return { parts, discount, total, toLiwa: p.rowValue + p.premium + p.keeperPerVisit * p.visitsPerMonth };
+  }
+
+  /* ---------- sensor simulator ---------- */
+  let simTimer = null;
+  function startSim(rowId, onTick) {
+    stopSim();
+    simTimer = setInterval(() => {
+      const S = db.sensor[rowId] = db.sensor[rowId] || [];
+      S.push(simulateReading(Date.now(), 2.4));
+      if (S.length > 400) S.splice(0, S.length - 400);
+      save(); onTick();
+    }, 5000);
+  }
+  function stopSim() { if (simTimer) { clearInterval(simTimer); simTimer = null; } }
+
+  function sparkline(values, color) {
+    if (values.length < 2) return '<svg viewBox="0 0 200 56" aria-hidden="true"></svg>';
+    const min = Math.min(...values), max = Math.max(...values), span = (max - min) || 1;
+    const pts = values.map((v, i) => `${(i / (values.length - 1) * 196 + 2).toFixed(1)},${(52 - (v - min) / span * 46).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 200 56" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+  }
+
+  function ensureSensor(rowId) {
+    const planted = logOf(rowId).find(e => e.type === 'planted');
+    if (!planted) return;
+    const S = db.sensor[rowId] = db.sensor[rowId] || [];
+    const step = 30 * 60e3, now = Date.now();
+    let t = S.length ? Date.parse(S.at(-1).t) + step : Date.parse(planted.t);
+    if (now - t > 8 * DAY) t = now - 8 * DAY;
+    let added = 0;
+    for (; t <= now; t += step) { S.push(simulateReading(t, 2.4)); added++; }
+    if (S.length > 600) S.splice(0, S.length - 600);
+    if (added) save();
+  }
+
+  function sensorBlock(rowId) {
+    ensureSensor(rowId);
+    const S = (db.sensor[rowId] || []);
+    if (!S.length) return '<div class="empty">No sensor readings yet. Readings appear once the sensor is installed.</div>';
+    const last = S.at(-1);
+    const recent = S.filter(r => Date.parse(r.t) > Date.now() - 7 * DAY);
+    const few = recent.length < 6;
+    const range = k => { if (few) return `collecting readings (${recent.length} so far)`; const v = recent.map(r => r[k]); return `7-day range ${Math.min(...v)}–${Math.max(...v)}`; };
+    return `
+      <div class="sensors">
+        <div class="sensor"><div class="muted">Soil moisture</div><div class="val">${last.moisture}<small> %</small></div>${sparkline(recent.map(r => r.moisture), '#2f6f9f')}<div class="muted">${range('moisture')}${few ? '' : ' %'}</div></div>
+        <div class="sensor"><div class="muted">Soil temperature</div><div class="val">${last.tempC}<small> °C</small></div>${sparkline(recent.map(r => r.tempC), '#c99a4b')}<div class="muted">${range('tempC')}${few ? '' : ' °C'}</div></div>
+        <div class="sensor"><div class="muted">Soil salinity (EC)</div><div class="val">${last.ec}<small> dS/m</small></div>${sparkline(recent.map(r => r.ec), '#2f7a4f')}<div class="muted">${range('ec')}${few ? '' : ' dS/m'}</div></div>
+      </div>
+      <p class="muted" style="margin:8px 0 0"><span class="live-dot" aria-hidden="true"></span> Last reading ${fmtTime(last.t)}${last.simulated ? ' · <b>simulated sensor</b> (no hardware connected yet)' : ''}</p>`;
+  }
+
+  /* ---------- describing record entries ---------- */
+  function describe(e) {
+    const d = e.data || {};
+    switch (e.type) {
+      case 'booked': return `<b>Row booked</b> by ${esc(d.restaurant)} · ${esc((d.crops || []).join(', '))} · ${d.plan === 'trial' ? '4-week trial' : 'season'} · deliveries on ${esc(d.deliveryDay)}`;
+      case 'accepted': return `<b>Farm accepted</b> · ${esc(d.farm)}, ${esc(d.row)}`;
+      case 'declined': return `<b>Farm declined</b>${d.note ? ' · ' + esc(d.note) : ''}`;
+      case 'planted': return `<b>Planted</b> ${esc(d.crop)}${d.note ? ' · ' + esc(d.note) : ''}`;
+      case 'input': return `<b>Input</b> ${esc(d.kind)}${d.amount ? ' · ' + esc(d.amount) : ''}${d.organic ? ' · <span class="pill green">organic or natural</span>' : ''}${d.note ? ' · ' + esc(d.note) : ''}`;
+      case 'visit': {
+        const c = d.checks || {}; const bad = ['healthy', 'pests', 'irrigation', 'sensorOk'].filter(k => c[k] === false);
+        return `<b>Row keeper visit</b> · ${bad.length ? `<span class="pill sand">${bad.length} issue${bad.length > 1 ? 's' : ''} flagged</span>` : '<span class="pill green">all checks passed</span>'}${d.photo ? ' · photo' : ''}${d.geo ? ` · location ${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)}` : ''}${d.note ? '<br>' + esc(d.note) : ''}`;
+      }
+      case 'harvest': return `<b>Harvest</b> ${esc(d.crop)} · ${Number(d.kg).toFixed(1)} kg`;
+      case 'delivered': return `<b>Delivery received</b> by the restaurant${d.note ? ' · ' + esc(d.note) : ''}`;
+      default: return `<b>${esc(e.type)}</b>`;
+    }
+  }
+  const WHO = { restaurant: 'Restaurant', farm: 'Farm', keeper: 'Row keeper', sensor: 'Sensor' };
+
+  /* ---------- views ---------- */
+  function setRoleNav(role) {
+    document.querySelectorAll('.roles a').forEach(a => { if (a.dataset.role === role) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  }
+
+  function viewHome() {
+    setRoleNav(null);
+    return `
+      <section class="home-hero">
+        <div>
+          <div class="kicker">Tatweer Hackathon · Track 2: Community</div>
+          <h1>Your restaurant's own row on a Liwa farm</h1>
+          <p class="lead">A Dubai or Abu Dhabi restaurant rents a growing row on a Liwa family farm. The farm grows the chef's choice for a guaranteed monthly fee, a young person from Liwa keeps the row's record, and the chef follows it live: sensor readings, dated photos and a record nobody can quietly change.</p>
+          <div class="btns"><a class="btn primary" href="#/restaurant">Try it as a restaurant</a><a class="btn" href="#/about">How this prototype works</a></div>
+        </div>
+        <div class="card">
+          <h2>How it works</h2>
+          <ol class="how">
+            <li><span>The chef books a row, picks the crops and pays monthly.</span></li>
+            <li><span>The farm family accepts, plants and logs every input.</span></li>
+            <li><span>A row keeper from Liwa visits, takes in-app photos and checks the sensor.</span></li>
+            <li><span>The harvest travels chilled to the kitchen every week.</span></li>
+            <li><span>The fee is split between the farm, the row keeper, delivery and the platform.</span></li>
+          </ol>
+        </div>
+      </section>
+      <section class="section">
+        <h2>Try each role</h2>
+        <div class="grid grid-3 role-cards">
+          <a href="#/restaurant"><div class="card"><h3>Restaurant</h3><p class="muted">Book a row, follow it live, confirm deliveries, print the menu card.</p></div></a>
+          <a href="#/farm"><div class="card"><h3>Farm</h3><p class="muted">Accept bookings and log planting, inputs and harvests. English and Arabic.</p></div></a>
+          <a href="#/keeper"><div class="card"><h3>Row keeper</h3><p class="muted">Visit a row, take a photo, tick the checklist. English and Arabic.</p></div></a>
+        </div>
+      </section>`;
+  }
+
+  function rowCard(r) {
+    const f = farmOf(r.farmId), st = statusOf(r.id), S = db.sensor[r.id] || [], last = S.at(-1);
+    const harvested = logOf(r.id).filter(e => e.type === 'harvest').reduce((s, e) => s + Number(e.data.kg || 0), 0);
+    const pill = st === 'requested' ? 'sand' : st === 'declined' ? 'red' : 'green';
+    return `<a href="#/row/${r.id}" style="text-decoration:none;color:inherit"><div class="card">
+      <div class="row-head"><div><h3>${esc(f.name)} · ${esc(r.label || 'Row to be assigned')}</h3><div class="muted">${esc(f.area)} · ${esc(r.crops.join(', '))}</div></div><span class="pill ${pill}">${STATUS_LABEL[st]}</span></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:12px">
+        <div class="stat"><b>${last ? last.moisture + '%' : '–'}</b><span>soil moisture</span></div>
+        <div class="stat"><b>${harvested.toFixed(1)} kg</b><span>harvested</span></div>
+        <div class="stat"><b>${esc(r.deliveryDay)}</b><span>delivery day</span></div>
+      </div></div></a>`;
+  }
+
+  function viewRestaurant() {
+    db.ui.role = 'restaurant'; save(); setRoleNav('restaurant');
+    const mine = db.rows.filter(r => r.restaurant === db.ui.restaurant);
+    return `
+      <div class="row-head"><div><div class="kicker">Restaurant</div><h1>Your rows in Liwa</h1><p class="lead">Signed in as <b>${esc(db.ui.restaurant)}</b>. Each row is grown only for you.</p></div>
+      <a class="btn primary" href="#/restaurant/farms">Rent a new row</a></div>
+      ${mine.length ? `<div class="grid grid-2">${mine.map(rowCard).join('')}</div>` : '<div class="empty">You have no rows yet. <a href="#/restaurant/farms">Rent your first row</a>.</div>'}`;
+  }
+
+  function viewFarms() {
+    setRoleNav('restaurant');
+    return `
+      <a href="#/restaurant" class="muted">← Your rows</a>
+      <h1>Choose a Liwa farm</h1>
+      <p class="lead">Each farm lists the crops it can grow this season and how many rows are free.</p>
+      <div class="grid grid-2">${db.farms.map(f => `
+        <div class="card">
+          <div class="row-head"><div><h3>${esc(f.name)}</h3><div class="muted">${esc(f.area)}</div></div><span class="pill ${f.rowsFree ? 'green' : 'red'}">${f.rowsFree} row${f.rowsFree === 1 ? '' : 's'} free</span></div>
+          <p style="margin:10px 0">${esc(f.note)}</p>
+          <div class="chips" style="margin-bottom:12px">${f.crops.map(c => `<span class="pill">${esc(c)}</span>`).join('')}</div>
+          <div class="muted" style="margin-bottom:12px">Rows are about ${f.rowLength} m long.</div>
+          <a class="btn primary" href="#/restaurant/book/${f.id}" ${f.rowsFree ? '' : 'aria-disabled="true"'}>Rent a row here</a>
+        </div>`).join('')}</div>`;
+  }
+
+  function feeTable(plan) {
+    const x = fee(plan);
+    return `<table class="fee">${x.parts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${aed(v)}</td></tr>`).join('')}
+      ${x.discount ? `<tr><td>4-week trial discount (${db.prices.trialDiscountPct}%)</td><td>− ${aed(x.discount)}</td></tr>` : ''}
+      <tr class="total"><td>Per month</td><td>${aed(x.total)}</td></tr></table>
+      <p class="muted" style="margin:8px 0 0">${aed(x.toLiwa)} of this stays in Liwa each month (farm family and row keeper). <b>Illustrative prices:</b> the real ones are being set from interviews with chefs and farmers.</p>`;
+  }
+
+  function viewBook(farmId) {
+    setRoleNav('restaurant');
+    const f = farmOf(farmId);
+    if (!f) return '<p>Farm not found.</p>';
+    return `
+      <a href="#/restaurant/farms" class="muted">← All farms</a>
+      <h1>Rent a row at ${esc(f.name)}</h1>
+      <p class="lead">${esc(f.area)} · ${esc(f.note)}</p>
+      <div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start" id="bookgrid">
+        <form class="card" id="bookform">
+          <label class="field"><span>Restaurant name</span><input type="text" name="restaurant" required value="${esc(db.ui.restaurant)}"></label>
+          <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">Crops to grow (up to 3)</legend>
+            <div class="chips">${f.crops.map((c, i) => `<label class="chip-check"><input type="checkbox" name="crops" value="${esc(c)}" ${i === 0 ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div>
+            <small class="muted" id="cropmsg"></small></fieldset>
+          <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">Plan</legend>
+            <div class="options">
+              <label class="option"><input type="radio" name="plan" value="trial" checked><span><b>4-week trial row</b><br><span class="muted">Try it before committing to a season.</span></span></label>
+              <label class="option"><input type="radio" name="plan" value="season"><span><b>Season row</b><br><span class="muted">One full growing season, ready for your menu.</span></span></label>
+            </div></fieldset>
+          <label class="field"><span>Delivery day</span><select name="deliveryDay">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(d => `<option ${d === 'Thursday' ? 'selected' : ''}>${d}</option>`).join('')}</select><small>One shared chilled van serves every restaurant on the route that day.</small></label>
+          <button class="btn primary" type="submit">Send booking request to the farm</button>
+        </form>
+        <div class="card" id="feecard"><h2>Monthly fee</h2><div id="feetable">${feeTable('trial')}</div></div>
+      </div>`;
+  }
+
+  function bindBook(farmId) {
+    const form = document.getElementById('bookform'); if (!form) return;
+    const f = farmOf(farmId);
+    const mq = window.matchMedia('(max-width: 760px)');
+    const grid = document.getElementById('bookgrid');
+    const lay = () => { grid.style.gridTemplateColumns = mq.matches ? '1fr' : 'minmax(0,1.3fr) minmax(0,1fr)'; };
+    lay(); mq.addEventListener('change', lay);
+    form.addEventListener('change', () => {
+      const plan = form.plan.value; document.getElementById('feetable').innerHTML = feeTable(plan);
+      const n = form.querySelectorAll('input[name=crops]:checked').length;
+      document.getElementById('cropmsg').textContent = n > 3 ? 'Choose up to 3 crops.' : '';
+    });
+    form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const crops = [...form.querySelectorAll('input[name=crops]:checked')].map(i => i.value);
+      if (!crops.length || crops.length > 3) { toast('Choose between 1 and 3 crops.'); return; }
+      const restaurant = form.restaurant.value.trim() || 'My restaurant';
+      db.ui.restaurant = restaurant;
+      const r = { id: uid('r'), farmId, label: '', restaurant, crops, plan: form.plan.value, deliveryDay: form.deliveryDay.value, created: new Date().toISOString() };
+      db.rows.push(r);
+      f.rowsFree = Math.max(0, f.rowsFree - 1);
+      db.sensor[r.id] = [];
+      addEntry(r.id, 'booked', 'restaurant', { restaurant, crops, plan: r.plan, deliveryDay: r.deliveryDay, monthlyFeeAED: Math.round(fee(r.plan).total) });
+      toast('Booking sent. Switch to the Farm view to accept it.');
+      location.hash = '#/row/' + r.id;
+    });
+  }
+
+  function viewRow(id) {
+    const r = rowOf(id); if (!r) return '<p>Row not found. <a href="#/restaurant">Back</a></p>';
+    const f = farmOf(r.farmId), st = statusOf(id), L = logOf(id);
+    const role = db.ui.role || 'restaurant'; setRoleNav(role);
+    const photos = L.filter(e => e.type === 'visit' && e.data.photo);
+    const harvests = L.filter(e => e.type === 'harvest');
+    const totalKg = harvests.reduce((s, e) => s + Number(e.data.kg || 0), 0);
+    const stepIdx = STEPS.indexOf(st);
+    const lastHarvest = harvests.at(-1), lastDelivered = L.filter(e => e.type === 'delivered').at(-1);
+    const canConfirm = lastHarvest && (!lastDelivered || lastDelivered.i < lastHarvest.i);
+    const back = role === 'farm' ? '#/farm' : role === 'keeper' ? '#/keeper' : '#/restaurant';
+    return `
+      <a href="${back}" class="muted no-print">← Back</a>
+      <div class="row-head">
+        <div><div class="kicker">${esc(r.restaurant)}'s row</div><h1>${esc(f.name)} · ${esc(r.label || 'row to be assigned')}</h1>
+        <div class="muted">${esc(f.area)} · ${esc(r.crops.join(', '))} · ${r.plan === 'trial' ? '4-week trial' : 'season'} · deliveries on ${esc(r.deliveryDay)}</div></div>
+        <div class="btns no-print"><a class="btn" href="#/card/${r.id}">Menu card</a><button class="btn" id="dl">Download record</button></div>
+      </div>
+      <div class="steps" aria-label="Row status">${st === 'declined' ? '<span class="now">Declined by the farm</span>' : STEPS.map((s, i) => `<span class="${i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}">${STEP_LABEL[s]}</span>`).join('')}</div>
+
+      ${role === 'restaurant' && canConfirm ? `<div class="card section no-print" style="border-color:#c6dfcd"><div class="row-head"><div><h3>Harvest on its way</h3><div class="muted">${esc(lastHarvest.data.crop)} · ${Number(lastHarvest.data.kg).toFixed(1)} kg, harvested ${fmtDate(lastHarvest.t)}</div></div><button class="btn primary" id="confirm">Confirm delivery received</button></div></div>` : ''}
+
+      <section class="section card"><div class="row-head"><h2>Soil, live</h2><span class="muted" id="simnote"></span></div><div id="sensors">${sensorBlock(id)}</div></section>
+
+      <section class="section card"><h2>Photos from the row</h2>
+        ${photos.length ? `<div class="photos">${photos.slice().reverse().map(e => `<figure class="photo" style="margin:0"><img src="${e.data.photo}" alt="Row photo taken ${fmtTime(e.t)}"><div>${fmtTime(e.t)}${e.data.geo ? ' · location saved' : ''}</div></figure>`).join('')}</div>` : '<div class="empty">No photos yet. The row keeper adds them on each visit.</div>'}
+      </section>
+
+      <section class="section card"><div class="row-head"><h2>Harvests</h2><div class="stat" style="text-align:right"><b>${totalKg.toFixed(1)} kg</b><span>total so far</span></div></div>
+        ${harvests.length ? `<table class="simple"><thead><tr><th>Date</th><th>Crop</th><th class="num">kg</th></tr></thead><tbody>${harvests.slice().reverse().map(e => `<tr><td>${fmtDate(e.t)}</td><td>${esc(e.data.crop)}</td><td class="num">${Number(e.data.kg).toFixed(1)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No harvest yet.</div>'}
+      </section>
+
+      <section class="section card">
+        <div class="row-head"><h2>The row's record</h2><button class="btn small no-print" id="verify">Check the record</button></div>
+        <p class="muted" style="margin-top:0">Every entry is sealed with a fingerprint of the entry before it. If anyone changes an old entry, the check below fails and shows where.</p>
+        <p id="verifyout" aria-live="polite"></p>
+        <ol class="record">${L.slice().reverse().map(e => `<li><div><time datetime="${e.t}">${fmtTime(e.t)}</time><div class="who">${WHO[e.by] || esc(e.by)}${e.data && e.data.demo ? ' · demo' : ''}</div></div><div>${describe(e)}<div class="hash">#${e.i} · ${e.hash.slice(0, 16)}…</div></div></li>`).join('')}</ol>
+      </section>`;
+  }
+
+  function bindRow(id) {
+    const r = rowOf(id); if (!r) return;
+    const out = document.getElementById('verifyout');
+    const runVerify = () => {
+      const v = verify(id);
+      out.innerHTML = v.ok ? `<span class="verify-ok">Record intact.</span> ${v.count} entries checked, none changed since they were saved.` : `<span class="verify-bad">Record broken at entry #${v.at}:</span> ${esc(v.why)}.`;
+    };
+    document.getElementById('verify').addEventListener('click', runVerify);
+    runVerify();
+    document.getElementById('dl').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ row: r, farm: farmOf(r.farmId), record: logOf(id), sensor: db.sensor[id] || [], verified: verify(id) }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `liwa-rows-${id}-record.json`; a.click(); URL.revokeObjectURL(a.href);
+    });
+    const c = document.getElementById('confirm');
+    if (c) c.addEventListener('click', () => { addEntry(id, 'delivered', 'restaurant', { note: 'Received.' }); toast('Delivery confirmed and added to the record.'); render(); });
+    if (['growing', 'harvesting'].includes(statusOf(id))) {
+      document.getElementById('simnote').innerHTML = 'Simulated sensor: a new reading every 5 seconds';
+      startSim(id, () => { const el = document.getElementById('sensors'); if (el) el.innerHTML = sensorBlock(id); else stopSim(); });
+    }
+  }
+
+  function viewCard(id) {
+    const r = rowOf(id); if (!r) return '<p>Row not found.</p>';
+    const f = farmOf(r.farmId);
+    const link = location.href.split('#')[0] + '#/row/' + r.id;
+    return `
+      <a href="#/row/${id}" class="muted no-print">← Row page</a>
+      <h1 class="no-print">Menu card</h1>
+      <p class="lead no-print">Print it, or use the words on your menu and social media.</p>
+      <div class="menu-card" style="max-width:520px">
+        <div class="ar" dir="rtl" lang="ar">زُرعت لنا في ليوا</div>
+        <div class="en">Grown for us in Liwa</div>
+        <p>${esc(r.crops.join(' · '))}</p>
+        <p>Grown for <b>${esc(r.restaurant)}</b> on <b>${esc(f.name)}</b>, ${esc(f.area)}, Al Dhafra.</p>
+        <p class="muted">Follow this row live: ${esc(link)}</p>
+      </div>
+      <div class="btns section no-print"><button class="btn primary" onclick="window.print()">Print</button><button class="btn" id="copy">Copy the words</button></div>`;
+  }
+  function bindCard(id) {
+    const b = document.getElementById('copy'); if (!b) return;
+    const r = rowOf(id), f = farmOf(r.farmId);
+    b.addEventListener('click', async () => {
+      const text = `Grown for us in Liwa: ${r.crops.join(', ')}, grown for ${r.restaurant} on ${f.name}, ${f.area}, Al Dhafra.`;
+      try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch (e) { toast(text); }
+    });
+  }
+
+  function langButton() { return `<button class="btn small lang-toggle" id="lang">${tr('lang')}</button>`; }
+
+  function viewFarm() {
+    db.ui.role = 'farm'; save(); setRoleNav('farm');
+    const f = farmOf(db.ui.farmId) || db.farms[0];
+    const rows = db.rows.filter(r => r.farmId === f.id);
+    const req = rows.filter(r => statusOf(r.id) === 'requested');
+    const mine = rows.filter(r => !['requested', 'declined'].includes(statusOf(r.id)));
+    return `<div dir="${db.ui.lang === 'ar' ? 'rtl' : 'ltr'}" lang="${db.ui.lang}">
+      <div class="row-head"><div><div class="kicker">${tr('farmTitle')}</div><h1>${esc(f.name)}</h1><p class="lead">${tr('farmLead')}</p></div>${langButton()}</div>
+      <label class="field" style="max-width:320px"><span>${tr('youAre')}</span><select id="farmpick">${db.farms.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}, ${esc(x.area)}</option>`).join('')}</select></label>
+      <section class="section"><h2>${tr('requests')}</h2>
+        ${req.length ? `<div class="grid grid-2">${req.map(r => `<div class="card"><h3><bdi>${esc(r.restaurant)}</bdi></h3><div class="muted"><bdi>${esc(r.crops.join(', '))}</bdi> · ${r.plan === 'trial' ? '4 weeks' : 'season'} · ${esc(r.deliveryDay)}</div>
+          <div class="btns" style="margin-top:12px"><button class="btn primary" data-accept="${r.id}">${tr('accept')}</button><button class="btn danger" data-decline="${r.id}">${tr('decline')}</button></div></div>`).join('')}</div>` : `<div class="empty">${tr('noRequests')}</div>`}
+      </section>
+      <section class="section"><h2>${tr('yourRows')}</h2>
+        ${mine.length ? `<div class="grid grid-2">${mine.map(r => `<div class="card"><h3><bdi>${esc(r.label)}</bdi> · ${tr('rowFor')} <bdi>${esc(r.restaurant)}</bdi></h3><div class="muted">${esc(r.crops.join(', '))} · ${STATUS_LABEL[statusOf(r.id)]}</div>
+          <div class="btns" style="margin-top:12px"><a class="btn" href="#/log/${r.id}/planted">${tr('logPlanting')}</a><a class="btn" href="#/log/${r.id}/input">${tr('logInput')}</a><a class="btn primary" href="#/log/${r.id}/harvest">${tr('logHarvest')}</a><a class="btn small" href="#/row/${r.id}">${tr('view')}</a></div></div>`).join('')}</div>` : `<div class="empty">${tr('noRows')}</div>`}
+      </section></div>`;
+  }
+  function bindFarm() {
+    const pick = document.getElementById('farmpick');
+    if (pick) pick.addEventListener('change', () => { db.ui.farmId = pick.value; save(); render(); });
+    document.querySelectorAll('[data-accept]').forEach(b => b.addEventListener('click', () => {
+      const r = rowOf(b.dataset.accept), f = farmOf(r.farmId);
+      const n = db.rows.filter(x => x.farmId === f.id && x.label).length + 1;
+      r.label = 'Row ' + (n + 2);
+      addEntry(r.id, 'accepted', 'farm', { farm: f.name, row: r.label });
+      toast('Accepted. Log the planting when it goes in.'); render();
+    }));
+    document.querySelectorAll('[data-decline]').forEach(b => b.addEventListener('click', () => {
+      const r = rowOf(b.dataset.decline); const f = farmOf(r.farmId); f.rowsFree += 1;
+      addEntry(r.id, 'declined', 'farm', { note: '' }); render();
+    }));
+    bindLang();
+  }
+  function bindLang() {
+    const l = document.getElementById('lang');
+    if (l) l.addEventListener('click', () => { db.ui.lang = db.ui.lang === 'ar' ? 'en' : 'ar'; save(); render(); });
+  }
+
+  function viewKeeper() {
+    db.ui.role = 'keeper'; save(); setRoleNav('keeper');
+    const rows = db.rows.filter(r => ['accepted', 'growing', 'harvesting'].includes(statusOf(r.id)));
+    return `<div dir="${db.ui.lang === 'ar' ? 'rtl' : 'ltr'}" lang="${db.ui.lang}">
+      <div class="row-head"><div><div class="kicker">${tr('keeperTitle')}</div><h1>${db.ui.lang === 'ar' ? 'زيارات اليوم' : 'Today\'s visits'}</h1><p class="lead">${tr('keeperLead')}</p></div>${langButton()}</div>
+      ${rows.length ? `<div class="grid grid-2">${rows.map(r => { const f = farmOf(r.farmId); const lv = logOf(r.id).filter(e => e.type === 'visit').at(-1);
+        return `<div class="card"><h3><bdi>${esc(f.name)} · ${esc(r.label)}</bdi></h3><div class="muted"><bdi>${esc(f.area)}</bdi> · ${tr('rowFor')} <bdi>${esc(r.restaurant)}</bdi> · <bdi>${esc(r.crops.join(', '))}</bdi></div>
+          <p class="muted">${tr('lastVisit')}: ${lv ? fmtTime(lv.t) : tr('never')}</p>
+          <div class="btns"><a class="btn primary" href="#/log/${r.id}/visit">${tr('startVisit')}</a><a class="btn small" href="#/row/${r.id}">${tr('view')}</a></div></div>`; }).join('')}</div>` : `<div class="empty">${tr('noRows')}</div>`}
+    </div>`;
+  }
+
+  function viewLog(id, kind) {
+    const r = rowOf(id); if (!r) return '<p>Row not found.</p>';
+    const f = farmOf(r.farmId);
+    const back = kind === 'visit' ? '#/keeper' : '#/farm';
+    const dir = db.ui.lang === 'ar' ? 'rtl' : 'ltr';
+    const cropSel = `<label class="field"><span>${tr('crop')}</span><select name="crop">${r.crops.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>`;
+    let body = '', title = '';
+    if (kind === 'planted') { title = tr('logPlanting'); body = cropSel + `<label class="field"><span>${tr('note')}</span><input type="text" name="note" placeholder="Seedlings transplanted"></label>`; }
+    if (kind === 'input') {
+      title = tr('logInput');
+      body = `<label class="field"><span>${tr('kind')}</span><select name="kind"><option>Irrigation</option><option>Compost</option><option>Manure</option><option>Fertiliser</option><option>Neem oil spray</option><option>Other pest control</option><option>Other</option></select></label>
+        <label class="field"><span>${tr('amount')}</span><input type="text" name="amount" placeholder="40 kg, 2 L, 30 minutes"></label>
+        <label class="chip-check" style="margin-bottom:14px"><input type="checkbox" name="organic"> ${tr('organic')}</label>
+        <label class="field"><span>${tr('note')}</span><input type="text" name="note"></label>`;
+    }
+    if (kind === 'harvest') { title = tr('logHarvest'); body = cropSel + `<label class="field"><span>${tr('kg')}</span><input type="number" name="kg" min="0.1" step="0.1" required inputmode="decimal"></label>`; }
+    if (kind === 'visit') {
+      title = tr('startVisit');
+      body = `<label class="field"><span>${tr('photo')}</span><input type="file" name="photo" accept="image/*" capture="environment"><small>${tr('photoHint')}</small></label>
+        <div id="preview"></div>
+        <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">${tr('checks')}</legend>
+          <div class="options">${['healthy', 'pests', 'irrigation', 'sensorOk'].map(k => `<label class="option"><input type="checkbox" name="${k}" checked><span>${tr(k)}</span></label>`).join('')}</div></fieldset>
+        <label class="chip-check" style="margin-bottom:14px"><input type="checkbox" name="geo"> ${tr('location')}</label>
+        <label class="field"><span>${tr('note')}</span><textarea name="note"></textarea></label>`;
+    }
+    return `<div dir="${dir}" lang="${db.ui.lang}">
+      <a href="${back}" class="muted">← ${tr('cancel')}</a>
+      <h1>${title}</h1><p class="lead"><bdi>${esc(f.name)} · ${esc(r.label)}</bdi> · ${tr('rowFor')} <bdi>${esc(r.restaurant)}</bdi></p>
+      <form class="card" id="logform" style="max-width:560px">${body}<div class="btns"><button class="btn primary" type="submit">${tr('save')}</button><a class="btn" href="${back}">${tr('cancel')}</a></div></form></div>`;
+  }
+
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const scale = Math.min(1, 720 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.6));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read the photo')); };
+      img.src = url;
+    });
+  }
+  function getGeo() {
+    return new Promise(resolve => {
+      if (!navigator.geolocation) return resolve(null);
+      navigator.geolocation.getCurrentPosition(p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracyM: Math.round(p.coords.accuracy) }), () => resolve(null), { timeout: 6000, maximumAge: 60000 });
+    });
+  }
+
+  function bindLog(id, kind) {
+    const form = document.getElementById('logform'); if (!form) return;
+    let photo = null;
+    const file = form.querySelector('input[type=file]');
+    if (file) file.addEventListener('change', async () => {
+      if (!file.files[0]) return;
+      try { photo = await compressImage(file.files[0]); document.getElementById('preview').innerHTML = `<img src="${photo}" alt="Photo preview" style="border-radius:12px;margin-bottom:14px;max-height:260px;object-fit:cover">`; }
+      catch (e) { toast(e.message); }
+    });
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
+      let data = {};
+      if (kind === 'planted') data = { crop: form.crop.value, note: form.note.value.trim() };
+      if (kind === 'input') data = { kind: form.kind.value, amount: form.amount.value.trim(), organic: form.organic.checked, note: form.note.value.trim() };
+      if (kind === 'harvest') { const kg = parseFloat(form.kg.value); if (!(kg > 0)) { toast('Enter the weight in kg.'); btn.disabled = false; return; } data = { crop: form.crop.value, kg }; }
+      if (kind === 'visit') {
+        data = { checks: { healthy: form.healthy.checked, pests: form.pests.checked, irrigation: form.irrigation.checked, sensorOk: form.sensorOk.checked }, note: form.note.value.trim() };
+        if (photo) data.photo = photo;
+        if (form.geo.checked) { const g = await getGeo(); if (g) data.geo = g; else toast('Location not available; saving without it.'); }
+      }
+      addEntry(id, kind, kind === 'visit' ? 'keeper' : 'farm', data);
+      toast(tr('saved'));
+      location.hash = '#/row/' + id;
+    });
+  }
+
+  function viewAbout() {
+    setRoleNav(null);
+    const p = db.prices;
+    const field = (k, label, hint) => `<label class="field"><span>${label}</span><input type="number" min="0" step="1" name="${k}" value="${p[k]}">${hint ? `<small>${hint}</small>` : ''}</label>`;
+    return `
+      <h1>How this prototype works</h1>
+      <p class="lead">This is the working core of Liwa Rows for the Tatweer Hackathon. It is honest about what is real and what is still simulated.</p>
+      <div class="grid grid-2">
+        <div class="card"><h2>Real in this prototype</h2><ul>
+          <li>Booking a row, the farm accepting it, and every log entry</li>
+          <li>Photos taken from the phone camera, with time and optional location</li>
+          <li>The sealed record: each entry carries a SHA-256 fingerprint of the one before</li>
+          <li>Farm and row-keeper screens in English and Arabic</li>
+          <li>The menu card and a downloadable record for each row</li></ul></div>
+        <div class="card"><h2>Simulated or placeholder</h2><ul>
+          <li>The soil sensor: readings are generated until an ESP32 sensor is connected (firmware is in the repository)</li>
+          <li>Farms, restaurants and the first demo row</li>
+          <li>Prices: illustrative until set from interviews</li>
+          <li>Payments and delivery are not processed</li>
+          <li>Data lives in this browser only; there is no shared server yet</li></ul></div>
+      </div>
+      <section class="section card"><h2>Pricing assumptions (AED)</h2><p class="muted" style="margin-top:0">Change these to test a price. They update every fee shown in the app.</p>
+        <form id="priceform" class="grid grid-3">
+          ${field('rowValue', 'Row\'s normal market value per month')}
+          ${field('premium', 'Grow-to-order premium per month')}
+          ${field('keeperPerVisit', 'Row keeper pay per visit')}
+          ${field('visitsPerMonth', 'Row keeper visits per month')}
+          ${field('deliveryShare', 'Delivery share per month')}
+          ${field('platformPct', 'Platform fee (%)')}
+          ${field('trialDiscountPct', 'Trial discount (%)')}
+        </form>
+        <div class="btns"><button class="btn primary" id="saveprices">Save prices</button><button class="btn" id="defprices">Restore defaults</button></div>
+      </section>
+      <section class="section card"><h2>Try to tamper with a record</h2>
+        <p>This quietly changes the weight of a harvest in the demo row's saved data, the way someone might try to fake a record. Then open the row page: the check shows exactly which entry was changed.</p>
+        <div class="btns"><button class="btn danger" id="tamper">Change a saved harvest weight</button><a class="btn" href="#/row/r1">Open the demo row</a></div>
+      </section>
+      <section class="section card"><h2>Start over</h2><p>Clears everything on this device and restores the demo data.</p><button class="btn danger" id="reset">Reset the demo</button></section>`;
+  }
+  function bindAbout() {
+    const pf = document.getElementById('priceform');
+    document.getElementById('saveprices').addEventListener('click', () => {
+      [...pf.elements].forEach(i => { const v = parseFloat(i.value); if (!isNaN(v) && v >= 0) db.prices[i.name] = v; });
+      save(); toast('Prices saved.');
+    });
+    document.getElementById('defprices').addEventListener('click', () => { db.prices = { ...PRICE_DEFAULTS }; save(); render(); toast('Default prices restored.'); });
+    document.getElementById('tamper').addEventListener('click', () => {
+      const h = (db.logs.r1 || []).find(e => e.type === 'harvest');
+      if (!h) { toast('The demo row has no harvest to change. Reset the demo first.'); return; }
+      h.data.kg = Number(h.data.kg) + 5; save(); toast('Harvest weight changed by 5 kg. Open the demo row to see the check fail.');
+    });
+    document.getElementById('reset').addEventListener('click', () => {
+      if (!confirm('Reset all data on this device?')) return;
+      stopSim(); db = seed(); save(); toast('Demo reset.'); location.hash = '#/';
+    });
+  }
+
+  /* ---------- router ---------- */
+  function render() {
+    stopSim();
+    const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
+    const [a, b, c] = parts;
+    let html = '', bind = null;
+    if (!a) html = viewHome();
+    else if (a === 'restaurant' && !b) html = viewRestaurant();
+    else if (a === 'restaurant' && b === 'farms') html = viewFarms();
+    else if (a === 'restaurant' && b === 'book') { html = viewBook(c); bind = () => bindBook(c); }
+    else if (a === 'row') { html = viewRow(b); bind = () => bindRow(b); }
+    else if (a === 'card') { html = viewCard(b); bind = () => bindCard(b); }
+    else if (a === 'farm') { html = viewFarm(); bind = bindFarm; }
+    else if (a === 'keeper') { html = viewKeeper(); bind = bindLang; }
+    else if (a === 'log') { html = viewLog(b, c); bind = () => bindLog(b, c); }
+    else if (a === 'about') { html = viewAbout(); bind = bindAbout; }
+    else html = '<p>Page not found. <a href="#/">Home</a></p>';
+    $app.innerHTML = html;
+    if (bind) bind();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', () => { render(); $app.focus({ preventScroll: true }); });
+  render();
+})();
