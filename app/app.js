@@ -31,7 +31,8 @@
       photo: 'Take a photo of the row', photoHint: 'Opens the camera on a phone. The time and, if you allow it, the location are saved with the photo.',
       checks: 'Checklist', healthy: 'Plants look healthy', pests: 'No pests or disease seen', irrigation: 'Irrigation working', sensorOk: 'Sensor in place and working',
       location: 'Add my location to this visit', saved: 'Saved to the row\'s record', rowFor: 'Row for', lang: 'العربية',
-      rowDays: 'Row day requests', rowDayFor: 'guests from', confirmDay: 'Confirm row day'
+      rowDays: 'Row day requests', rowDayFor: 'guests from', confirmDay: 'Confirm row day',
+      acceptedMsg: 'Accepted. Log the planting when it goes in.', dayMsg: 'Row day confirmed and added to the record.', kgMsg: 'Enter the weight in kg.', noGeo: 'Location not available; saving without it.'
     },
     ar: {
       farmTitle: 'المزرعة', farmLead: 'اقبل حجوزات المطاعم وسجّل العمل في كل صف.', youAre: 'أنت', requests: 'طلبات جديدة', noRequests: 'لا توجد طلبات جديدة الآن.',
@@ -43,10 +44,15 @@
       photo: 'التقط صورة للصف', photoHint: 'تفتح الكاميرا على الهاتف. يُحفظ الوقت، والموقع إذا سمحت، مع الصورة.',
       checks: 'قائمة الفحص', healthy: 'النباتات بحالة جيدة', pests: 'لا آفات أو أمراض', irrigation: 'الري يعمل', sensorOk: 'الحساس في مكانه ويعمل',
       location: 'أضف موقعي إلى هذه الزيارة', saved: 'حُفظ في سجل الصف', rowFor: 'صف لـ', lang: 'English',
-      rowDays: 'طلبات يوم الصف', rowDayFor: 'ضيوف من', confirmDay: 'تأكيد يوم الصف'
+      rowDays: 'طلبات يوم الصف', rowDayFor: 'ضيوف من', confirmDay: 'تأكيد يوم الصف',
+      acceptedMsg: 'تم القبول. سجّل الزراعة عند تنفيذها.', dayMsg: 'تم تأكيد يوم الصف وأُضيف إلى السجل.', kgMsg: 'أدخل الوزن بالكيلوغرام.', noGeo: 'الموقع غير متاح؛ سيُحفظ بدونه.'
     }
   };
   const tr = k => (T[db.ui.lang] || T.en)[k] || T.en[k] || k;
+  // display-only Arabic for farm and row-keeper screens; stored record values stay English so hashes are unchanged
+  const AR = {"Cherry tomatoes": "طماطم كرزية", "Cucumbers": "خيار", "Rocket (jarjeer)": "جرجير", "Mint": "نعناع", "Coriander": "كزبرة", "Okra": "بامية", "Zucchini": "كوسا", "Heritage tomatoes": "طماطم بلدية", "Capsicum": "فلفل رومي", "Eggplant": "باذنجان", "Dill": "شبت", "Lettuce": "خس", "Purslane (baqla)": "بقلة", "Radish": "فجل", "Spinach": "سبانخ", "Demo farm A": "المزرعة التجريبية أ", "Demo farm B": "المزرعة التجريبية ب", "Demo farm C": "المزرعة التجريبية ج", "Mezaira'a, Liwa": "مزيرعة، ليوا", "Hamim, Liwa": "حميم، ليوا", "Arada, Liwa": "عرادة، ليوا", "Demo restaurant, Dubai": "مطعم تجريبي، دبي", "Waiting for the farm": "بانتظار المزرعة", "Accepted, not planted yet": "مقبول، لم يُزرع بعد", "Growing": "قيد النمو", "Harvesting": "قيد الحصاد", "Declined by the farm": "رفضته المزرعة", "season": "موسم", "4 weeks": "٤ أسابيع", "Monday": "الاثنين", "Tuesday": "الثلاثاء", "Wednesday": "الأربعاء", "Thursday": "الخميس", "Friday": "الجمعة", "Saturday": "السبت", "Sunday": "الأحد", "Irrigation": "ري", "Compost": "سماد عضوي", "Manure": "روث", "Fertiliser": "سماد", "Neem oil spray": "رش زيت النيم", "Other pest control": "مكافحة آفات أخرى", "Other": "أخرى", "Seedlings transplanted": "نُقلت الشتلات", "40 kg, 2 L, 30 minutes": "٤٠ كغ، لترين، ٣٠ دقيقة", "Restaurant": "المطعم", "Farm": "المزرعة", "Row keeper": "مسؤول الصف", "Live record": "السجل المباشر"};
+  const L = s => db.ui.lang !== 'ar' ? s : AR[s] || String(s).replace(/^Row (\d+)$/, 'الصف $1');
+  const crops = r => r.crops.map(L).join(db.ui.lang === 'ar' ? '، ' : ', ');
 
   /* ---------- data ---------- */
   const PRICE_DEFAULTS = { rowValue: 600, premium: 300, keeperPerVisit: 40, visitsPerMonth: 12, deliveryShare: 250, platformPct: 12, trialDiscountPct: 25 };
@@ -177,7 +183,7 @@
     if (values.length < 2) return '<svg viewBox="0 0 200 56" aria-hidden="true"></svg>';
     const min = Math.min(...values), max = Math.max(...values), span = (max - min) || 1;
     const pts = values.map((v, i) => `${(i / (values.length - 1) * 196 + 2).toFixed(1)},${(52 - (v - min) / span * 46).toFixed(1)}`).join(' ');
-    return `<svg viewBox="0 0 200 56" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+    return `<svg viewBox="0 0 200 56" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" style="stroke:${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
   }
 
   function ensureSensor(rowId) {
@@ -203,9 +209,9 @@
     const range = k => { if (few) return `collecting readings (${recent.length} so far)`; const v = recent.map(r => r[k]); return `7-day range ${Math.min(...v)}–${Math.max(...v)}`; };
     return `
       <div class="sensors">
-        <div class="sensor"><div class="muted">Soil moisture</div><div class="val">${last.moisture}<small> %</small></div>${sparkline(recent.map(r => r.moisture), '#2f6f9f')}<div class="muted">${range('moisture')}${few ? '' : ' %'}</div></div>
-        <div class="sensor"><div class="muted">Soil temperature</div><div class="val">${last.tempC}<small> °C</small></div>${sparkline(recent.map(r => r.tempC), '#c99a4b')}<div class="muted">${range('tempC')}${few ? '' : ' °C'}</div></div>
-        <div class="sensor"><div class="muted">Soil salinity (EC)</div><div class="val">${last.ec}<small> dS/m</small></div>${sparkline(recent.map(r => r.ec), '#2f7a4f')}<div class="muted">${range('ec')}${few ? '' : ' dS/m'}</div></div>
+        <div class="sensor"><div class="muted">Soil moisture</div><div class="val">${last.moisture}<small> %</small></div>${sparkline(recent.map(r => r.moisture), 'var(--blue)')}<div class="muted">${range('moisture')}${few ? '' : ' %'}</div></div>
+        <div class="sensor"><div class="muted">Soil temperature</div><div class="val">${last.tempC}<small> °C</small></div>${sparkline(recent.map(r => r.tempC), 'var(--amber)')}<div class="muted">${range('tempC')}${few ? '' : ' °C'}</div></div>
+        <div class="sensor"><div class="muted">Soil salinity (EC)</div><div class="val">${last.ec}<small> dS/m</small></div>${sparkline(recent.map(r => r.ec), 'var(--green)')}<div class="muted">${range('ec')}${few ? '' : ' dS/m'}</div></div>
       </div>
       <p class="muted" style="margin:8px 0 0"><span class="live-dot" aria-hidden="true"></span> Last reading ${fmtTime(last.t)}${last.simulated ? ' · <b>simulated sensor</b> (no hardware connected yet)' : ''}</p>`;
   }
@@ -221,7 +227,7 @@
       case 'input': return `<b>Input</b> ${esc(d.kind)}${d.amount ? ' · ' + esc(d.amount) : ''}${d.organic ? ' · <span class="pill green">organic or natural</span>' : ''}${d.note ? ' · ' + esc(d.note) : ''}`;
       case 'visit': {
         const c = d.checks || {}; const bad = ['healthy', 'pests', 'irrigation', 'sensorOk'].filter(k => c[k] === false);
-        return `<b>Row keeper visit</b> · ${bad.length ? `<span class="pill sand">${bad.length} issue${bad.length > 1 ? 's' : ''} flagged</span>` : '<span class="pill green">all checks passed</span>'}${d.photo ? ' · photo' : ''}${d.geo ? ` · location ${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)}` : ''}${d.note ? '<br>' + esc(d.note) : ''}`;
+        return `<b>Row keeper visit</b> · ${bad.length ? `<span class="pill sand">${bad.length} issue${bad.length > 1 ? 's' : ''} flagged</span>` : '<span class="pill green">all checks passed</span>'}${d.photo ? ' · photo' : ''}${d.geo ? ` · location <span class="mono">${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)}</span>` : ''}${d.note ? '<br>' + esc(d.note) : ''}`;
       }
       case 'harvest': return `<b>Harvest</b> ${esc(d.crop)} · ${Number(d.kg).toFixed(1)} kg`;
       case 'rowday': return `<b>Row day requested</b> · ${esc(d.date)} · ${Number(d.guests)} guests (chef, team and diners)${d.note ? ' · ' + esc(d.note) : ''}`;
@@ -233,8 +239,27 @@
   const WHO = { restaurant: 'Restaurant', farm: 'Farm', keeper: 'Row keeper', sensor: 'Sensor' };
 
   /* ---------- views ---------- */
+  let navRole = null;
   function setRoleNav(role) {
+    navRole = role;
     document.querySelectorAll('.roles a').forEach(a => { if (a.dataset.role === role) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    moveIndicator();
+  }
+  function moveIndicator() {
+    const a = document.querySelector(`.roles a[data-role="${navRole}"]`), i = document.querySelector('.roles .ind');
+    i.style.opacity = a ? 1 : 0;
+    if (a) i.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`;
+  }
+  const bannerEl = document.querySelector('.demo-banner p'), bannerEn = bannerEl.innerHTML;
+  function chromeLang(view) {
+    const ar = db.ui.lang === 'ar' && ['farm', 'keeper', 'log'].includes(view);
+    const en = { restaurant: 'Restaurant', farm: 'Farm', keeper: 'Row keeper', record: 'Live record' };
+    document.querySelectorAll('.roles a').forEach(a => { a.textContent = ar ? AR[en[a.dataset.role]] : en[a.dataset.role]; });
+    document.documentElement.lang = ar ? 'ar' : 'en';
+    document.documentElement.dir = ar ? 'rtl' : 'ltr';
+    document.querySelector('.roles').dir = bannerEl.dir = ar ? 'rtl' : 'ltr';
+    bannerEl.innerHTML = ar ? '<b>نموذج أولي.</b> المزارع والمطاعم والأسعار هنا للعرض فقط، وحساس التربة محاكى حتى توصيل الجهاز. كل ما تفعله يُحفظ في هذا المتصفح فقط. <a href="#/about">كيف يعمل النموذج</a>' : bannerEn;
+    moveIndicator();
   }
 
   function viewHome() {
@@ -312,7 +337,7 @@
     return `<table class="fee">${x.parts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${aed(v)}</td></tr>`).join('')}
       ${x.discount ? `<tr><td>4-week trial discount (${db.prices.trialDiscountPct}%)</td><td>− ${aed(x.discount)}</td></tr>` : ''}
       <tr class="total"><td>Per month</td><td>${aed(x.total)}</td></tr></table>
-      <p class="muted" style="margin:8px 0 0">${aed(x.toLiwa)} of this stays in Liwa each month (farm family and row keeper). <b>Illustrative prices:</b> the real ones are being set from interviews with chefs and farmers.</p>`;
+      <p class="muted" style="margin:8px 0 0">${x.toLiwa > x.total ? `You pay ${aed(x.total)}. The farm family and row keeper still receive ${aed(x.toLiwa)} in Liwa; the platform covers the difference.` : `${aed(x.toLiwa)} of your ${aed(x.total)} stays in Liwa each month (farm family and row keeper).`} <b>Illustrative prices:</b> the real ones are being set from interviews with chefs and farmers.</p>`;
   }
 
   function viewBook(farmId) {
@@ -372,7 +397,8 @@
   function viewRow(id) {
     const r = rowOf(id); if (!r) return '<p>Row not found. <a href="#/restaurant">Back</a></p>';
     const f = farmOf(r.farmId), st = statusOf(id), L = logOf(id);
-    const role = db.ui.role || 'restaurant'; setRoleNav(role);
+    const role = db.ui.role || 'restaurant'; setRoleNav('record');
+    document.querySelector('[data-role=record]').href = '#/row/' + id;
     const photos = L.filter(e => e.type === 'visit' && e.data.photo);
     const harvests = L.filter(e => e.type === 'harvest');
     const totalKg = harvests.reduce((s, e) => s + Number(e.data.kg || 0), 0);
@@ -389,7 +415,7 @@
       </div>
       <div class="steps" aria-label="Row status">${st === 'declined' ? '<span class="now">Declined by the farm</span>' : STEPS.map((s, i) => `<span class="${i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}">${STEP_LABEL[s]}</span>`).join('')}</div>
 
-      ${role === 'restaurant' && canConfirm ? `<div class="card section no-print" style="border-color:#c6dfcd"><div class="row-head"><div><h3>Harvest on its way</h3><div class="muted">${esc(lastHarvest.data.crop)} · ${Number(lastHarvest.data.kg).toFixed(1)} kg, harvested ${fmtDate(lastHarvest.t)}</div></div><button class="btn primary" id="confirm">Confirm delivery received</button></div></div>` : ''}
+      ${role === 'restaurant' && canConfirm ? `<div class="card section no-print" style="border-color:var(--green)"><div class="row-head"><div><h3>Harvest on its way</h3><div class="muted">${esc(lastHarvest.data.crop)} · ${Number(lastHarvest.data.kg).toFixed(1)} kg, harvested ${fmtDate(lastHarvest.t)}</div></div><button class="btn primary" id="confirm">Confirm delivery received</button></div></div>` : ''}
 
       ${rowDayBlock(r, role, st)}
 
@@ -406,8 +432,8 @@
       <section class="section card">
         <div class="row-head"><h2>The row's record</h2><button class="btn small no-print" id="verify">Check the record</button></div>
         <p class="muted" style="margin-top:0">Tamper-evident: every entry carries a fingerprint of the entry before it, so if an old entry is edited the check below fails and shows where. It proves entries were not changed after saving, not that they were true when entered; in this prototype the record lives on this device only.</p>
-        <p id="verifyout" aria-live="polite"></p>
-        <ol class="record">${L.slice().reverse().map(e => `<li><div><time datetime="${e.t}">${fmtTime(e.t)}</time><div class="who">${WHO[e.by] || esc(e.by)}${e.data && e.data.demo ? ' · demo' : ''}</div></div><div>${describe(e)}<div class="hash">#${e.i} · ${e.hash.slice(0, 16)}…</div></div></li>`).join('')}</ol>
+        <div id="verifyout" aria-live="polite"></div>
+        <ol class="record">${L.slice().reverse().map((e, n) => `<li data-i="${e.i}" style="--n:${Math.min(n, 8)}"><div><time datetime="${e.t}">${fmtTime(e.t)}</time><div class="who">${WHO[e.by] || esc(e.by)}${e.data && e.data.demo ? ' · demo' : ''}</div></div><div>${describe(e)}<div class="hash">#${e.i} · SHA-256 ${e.hash.slice(0, 16)}…</div></div></li>`).join('')}</ol>
       </section>`;
   }
 
@@ -430,9 +456,18 @@
     const out = document.getElementById('verifyout');
     const runVerify = () => {
       const v = verify(id);
+      out.className = 'verify-banner ' + (v.ok ? 'good' : 'bad');
+      document.querySelectorAll('.record li').forEach(li => li.classList.toggle('broken', !v.ok && +li.dataset.i === v.at));
       out.innerHTML = v.ok ? `<span class="verify-ok">Record intact.</span> ${v.count} entries checked, none changed since they were saved.` : `<span class="verify-bad">Record broken at entry #${v.at}:</span> ${esc(v.why)}.`;
     };
-    document.getElementById('verify').addEventListener('click', runVerify);
+    document.getElementById('verify').addEventListener('click', () => {
+      runVerify();
+      out.animate([{ transform: 'scale(0.98)', opacity: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220 });
+      const list = document.querySelector('.record');
+      [list, out].forEach(el => { el.classList.remove('sweep'); void el.offsetWidth; el.classList.add('sweep'); });
+      out.insertAdjacentHTML('beforeend', ` <span class="mono">Checked ${new Date().toLocaleTimeString('en-GB')}</span>`);
+      out.scrollIntoView({ block: 'nearest' });
+    });
     runVerify();
     document.getElementById('dl').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ row: r, farm: farmOf(r.farmId), record: logOf(id), sensor: db.sensor[id] || [], verified: verify(id) }, null, 2)], { type: 'application/json' });
@@ -494,15 +529,15 @@
     const days = rows.map(r => { const L = logOf(r.id); const q = L.filter(e => e.type === 'rowday').at(-1); return q && !L.find(e => e.type === 'rowday-confirmed' && e.i > q.i) ? { r, q } : null; }).filter(Boolean);
     const mine = rows.filter(r => !['requested', 'declined'].includes(statusOf(r.id)));
     return `<div dir="${db.ui.lang === 'ar' ? 'rtl' : 'ltr'}" lang="${db.ui.lang}">
-      <div class="row-head"><div><div class="kicker">${tr('farmTitle')}</div><h1>${esc(f.name)}</h1><p class="lead">${tr('farmLead')}</p></div>${langButton()}</div>
-      <label class="field" style="max-width:320px"><span>${tr('youAre')}</span><select id="farmpick">${db.farms.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}, ${esc(x.area)}</option>`).join('')}</select></label>
+      <div class="row-head"><div><div class="kicker">${tr('farmTitle')}</div><h1>${esc(L(f.name))}</h1><p class="lead">${tr('farmLead')}</p></div>${langButton()}</div>
+      <label class="field" style="max-width:320px"><span>${tr('youAre')}</span><select id="farmpick">${db.farms.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(L(x.name))} · ${esc(L(x.area))}</option>`).join('')}</select></label>
       <section class="section"><h2>${tr('requests')}</h2>
-        ${req.length ? `<div class="grid grid-2">${req.map(r => `<div class="card"><h3><bdi>${esc(r.restaurant)}</bdi></h3><div class="muted"><bdi>${esc(r.crops.join(', '))}</bdi> · ${r.plan === 'trial' ? '4 weeks' : 'season'} · ${esc(r.deliveryDay)}</div>
+        ${req.length ? `<div class="grid grid-2">${req.map(r => `<div class="card"><h3><bdi>${esc(L(r.restaurant))}</bdi></h3><div class="muted"><bdi>${esc(crops(r))}</bdi> · ${L(r.plan === 'trial' ? '4 weeks' : 'season')} · ${esc(L(r.deliveryDay))}</div>
           <div class="btns" style="margin-top:12px"><button class="btn primary" data-accept="${r.id}">${tr('accept')}</button><button class="btn danger" data-decline="${r.id}">${tr('decline')}</button></div></div>`).join('')}</div>` : `<div class="empty">${tr('noRequests')}</div>`}
       </section>
-      ${days.length ? `<section class="section"><h2>${tr('rowDays')}</h2><div class="grid grid-2">${days.map(({ r, q }) => `<div class="card"><h3><bdi>${esc(q.data.date)}</bdi> · ${Number(q.data.guests)} ${tr('rowDayFor')} <bdi>${esc(r.restaurant)}</bdi></h3><div class="muted"><bdi>${esc(r.label)}</bdi>${q.data.note ? ' · <bdi>' + esc(q.data.note) + '</bdi>' : ''}</div><div class="btns" style="margin-top:12px"><button class="btn primary" data-confirmday="${r.id}">${tr('confirmDay')}</button></div></div>`).join('')}</div></section>` : ''}
+      ${days.length ? `<section class="section"><h2>${tr('rowDays')}</h2><div class="grid grid-2">${days.map(({ r, q }) => `<div class="card"><h3><bdi>${esc(q.data.date)}</bdi> · ${Number(q.data.guests)} ${tr('rowDayFor')} <bdi>${esc(L(r.restaurant))}</bdi></h3><div class="muted"><bdi>${esc(L(r.label))}</bdi>${q.data.note ? ' · <bdi>' + esc(q.data.note) + '</bdi>' : ''}</div><div class="btns" style="margin-top:12px"><button class="btn primary" data-confirmday="${r.id}">${tr('confirmDay')}</button></div></div>`).join('')}</div></section>` : ''}
       <section class="section"><h2>${tr('yourRows')}</h2>
-        ${mine.length ? `<div class="grid grid-2">${mine.map(r => `<div class="card"><h3><bdi>${esc(r.label)}</bdi> · ${tr('rowFor')} <bdi>${esc(r.restaurant)}</bdi></h3><div class="muted">${esc(r.crops.join(', '))} · ${STATUS_LABEL[statusOf(r.id)]}</div>
+        ${mine.length ? `<div class="grid grid-2">${mine.map(r => `<div class="card"><h3><bdi>${esc(L(r.label))}</bdi> · ${tr('rowFor')} <bdi>${esc(L(r.restaurant))}</bdi></h3><div class="muted">${esc(crops(r))} · ${L(STATUS_LABEL[statusOf(r.id)])}</div>
           <div class="btns" style="margin-top:12px"><a class="btn" href="#/log/${r.id}/planted">${tr('logPlanting')}</a><a class="btn" href="#/log/${r.id}/input">${tr('logInput')}</a><a class="btn primary" href="#/log/${r.id}/harvest">${tr('logHarvest')}</a><a class="btn small" href="#/row/${r.id}">${tr('view')}</a></div></div>`).join('')}</div>` : `<div class="empty">${tr('noRows')}</div>`}
       </section></div>`;
   }
@@ -514,11 +549,11 @@
       const n = db.rows.filter(x => x.farmId === f.id && x.label).length + 1;
       r.label = 'Row ' + (n + 2);
       addEntry(r.id, 'accepted', 'farm', { farm: f.name, row: r.label });
-      toast('Accepted. Log the planting when it goes in.'); render();
+      toast(tr('acceptedMsg')); render();
     }));
     document.querySelectorAll('[data-confirmday]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.confirmday; const q = logOf(id).filter(e => e.type === 'rowday').at(-1);
-      addEntry(id, 'rowday-confirmed', 'farm', { date: q.data.date }); toast('Row day confirmed and added to the record.'); render();
+      addEntry(id, 'rowday-confirmed', 'farm', { date: q.data.date }); toast(tr('dayMsg')); render();
     }));
     document.querySelectorAll('[data-decline]').forEach(b => b.addEventListener('click', () => {
       const r = rowOf(b.dataset.decline); const f = farmOf(r.farmId); f.rowsFree += 1;
@@ -537,8 +572,8 @@
     return `<div dir="${db.ui.lang === 'ar' ? 'rtl' : 'ltr'}" lang="${db.ui.lang}">
       <div class="row-head"><div><div class="kicker">${tr('keeperTitle')}</div><h1>${db.ui.lang === 'ar' ? 'زيارات اليوم' : 'Today\'s visits'}</h1><p class="lead">${tr('keeperLead')}</p></div>${langButton()}</div>
       ${rows.length ? `<div class="grid grid-2">${rows.map(r => { const f = farmOf(r.farmId); const lv = logOf(r.id).filter(e => e.type === 'visit').at(-1);
-        return `<div class="card"><h3><bdi>${esc(f.name)} · ${esc(r.label)}</bdi></h3><div class="muted"><bdi>${esc(f.area)}</bdi> · ${tr('rowFor')} <bdi>${esc(r.restaurant)}</bdi> · <bdi>${esc(r.crops.join(', '))}</bdi></div>
-          <p class="muted">${tr('lastVisit')}: ${lv ? fmtTime(lv.t) : tr('never')}</p>
+        return `<div class="card"><h3><bdi>${esc(L(f.name))} · ${esc(L(r.label))}</bdi></h3><div class="muted"><bdi>${esc(L(f.area))}</bdi> · ${tr('rowFor')} <bdi>${esc(L(r.restaurant))}</bdi> · <bdi>${esc(crops(r))}</bdi></div>
+          <p class="muted">${tr('lastVisit')}: ${lv ? (db.ui.lang === 'ar' ? new Date(lv.t).toLocaleString('ar-AE-u-nu-latn', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : fmtTime(lv.t)) : tr('never')}</p>
           <div class="btns"><a class="btn primary" href="#/log/${r.id}/visit">${tr('startVisit')}</a><a class="btn small" href="#/row/${r.id}">${tr('view')}</a></div></div>`; }).join('')}</div>` : `<div class="empty">${tr('noRows')}</div>`}
     </div>`;
   }
@@ -548,13 +583,13 @@
     const f = farmOf(r.farmId);
     const back = kind === 'visit' ? '#/keeper' : '#/farm';
     const dir = db.ui.lang === 'ar' ? 'rtl' : 'ltr';
-    const cropSel = `<label class="field"><span>${tr('crop')}</span><select name="crop">${r.crops.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>`;
+    const cropSel = `<label class="field"><span>${tr('crop')}</span><select name="crop">${r.crops.map(c => `<option value="${esc(c)}">${esc(L(c))}</option>`).join('')}</select></label>`;
     let body = '', title = '';
-    if (kind === 'planted') { title = tr('logPlanting'); body = cropSel + `<label class="field"><span>${tr('note')}</span><input type="text" name="note" placeholder="Seedlings transplanted"></label>`; }
+    if (kind === 'planted') { title = tr('logPlanting'); body = cropSel + `<label class="field"><span>${tr('note')}</span><input type="text" name="note" placeholder="${L('Seedlings transplanted')}"></label>`; }
     if (kind === 'input') {
       title = tr('logInput');
-      body = `<label class="field"><span>${tr('kind')}</span><select name="kind"><option>Irrigation</option><option>Compost</option><option>Manure</option><option>Fertiliser</option><option>Neem oil spray</option><option>Other pest control</option><option>Other</option></select></label>
-        <label class="field"><span>${tr('amount')}</span><input type="text" name="amount" placeholder="40 kg, 2 L, 30 minutes"></label>
+      body = `<label class="field"><span>${tr('kind')}</span><select name="kind">${['Irrigation', 'Compost', 'Manure', 'Fertiliser', 'Neem oil spray', 'Other pest control', 'Other'].map(k => `<option value="${k}">${L(k)}</option>`).join('')}</select></label>
+        <label class="field"><span>${tr('amount')}</span><input type="text" name="amount" placeholder="${L('40 kg, 2 L, 30 minutes')}"></label>
         <label class="chip-check" style="margin-bottom:14px"><input type="checkbox" name="organic"> ${tr('organic')}</label>
         <label class="field"><span>${tr('note')}</span><input type="text" name="note"></label>`;
     }
@@ -569,8 +604,8 @@
         <label class="field"><span>${tr('note')}</span><textarea name="note"></textarea></label>`;
     }
     return `<div dir="${dir}" lang="${db.ui.lang}">
-      <a href="${back}" class="muted">← ${tr('cancel')}</a>
-      <h1>${title}</h1><p class="lead"><bdi>${esc(f.name)} · ${esc(r.label)}</bdi> · ${tr('rowFor')} <bdi>${esc(r.restaurant)}</bdi></p>
+      <a href="${back}" class="muted">${dir === 'rtl' ? '→' : '←'} ${tr('cancel')}</a>
+      <h1>${title}</h1><p class="lead"><bdi>${esc(L(f.name))} · ${esc(L(r.label))}</bdi> · ${tr('rowFor')} <bdi>${esc(L(r.restaurant))}</bdi></p>
       <form class="card" id="logform" style="max-width:560px">${body}<div class="btns"><button class="btn primary" type="submit">${tr('save')}</button><a class="btn" href="${back}">${tr('cancel')}</a></div></form></div>`;
   }
 
@@ -609,11 +644,11 @@
       let data = {};
       if (kind === 'planted') data = { crop: form.crop.value, note: form.note.value.trim() };
       if (kind === 'input') data = { kind: form.kind.value, amount: form.amount.value.trim(), organic: form.organic.checked, note: form.note.value.trim() };
-      if (kind === 'harvest') { const kg = parseFloat(form.kg.value); if (!(kg > 0)) { toast('Enter the weight in kg.'); btn.disabled = false; return; } data = { crop: form.crop.value, kg }; }
+      if (kind === 'harvest') { const kg = parseFloat(form.kg.value); if (!(kg > 0)) { toast(tr('kgMsg')); btn.disabled = false; return; } data = { crop: form.crop.value, kg }; }
       if (kind === 'visit') {
         data = { checks: { healthy: form.healthy.checked, pests: form.pests.checked, irrigation: form.irrigation.checked, sensorOk: form.sensorOk.checked }, note: form.note.value.trim() };
         if (photo) data.photo = photo;
-        if (form.geo.checked) { const g = await getGeo(); if (g) data.geo = g; else toast('Location not available; saving without it.'); }
+        if (form.geo.checked) { const g = await getGeo(); if (g) data.geo = g; else toast(tr('noGeo')); }
       }
       addEntry(id, kind, kind === 'visit' ? 'keeper' : 'farm', data);
       toast(tr('saved'));
@@ -698,9 +733,17 @@
     else if (a === 'about') { html = viewAbout(); bind = bindAbout; }
     else html = '<p>Page not found. <a href="#/">Home</a></p>';
     $app.innerHTML = html;
+    chromeLang(a);
     if (bind) bind();
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', () => { render(); $app.focus({ preventScroll: true }); });
+  document.getElementById('theme').addEventListener('click', () => {
+    const el = document.documentElement, t = el.dataset.theme === 'light' ? 'dark' : 'light';
+    el.dataset.theme = t; try { localStorage.setItem('liwa-rows-theme', t); } catch (e) { }
+    document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#0b0d0c' : '#f7f5f0';
+  });
+  window.addEventListener('resize', moveIndicator);
   render();
+  document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'light' ? '#f7f5f0' : '#0b0d0c';
 })();
