@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const STORE = 'liwa-rows-v1';
+  const STORE = 'liwa-rows-v2';
   const DAY = 864e5;
   const $app = document.getElementById('app');
 
@@ -32,7 +32,7 @@
       checks: 'Checklist', healthy: 'Plants look healthy', pests: 'No pests or disease seen', irrigation: 'Irrigation working', sensorOk: 'Sensor in place and working',
       location: 'Add my location to this visit', saved: 'Saved to the row\'s record', rowFor: 'Row for', lang: 'العربية',
       rowDays: 'Row day requests', rowDayFor: 'guests from', confirmDay: 'Confirm row day',
-      acceptedMsg: 'Accepted. Log the planting when it goes in.', dayMsg: 'Row day confirmed and added to the record.', kgMsg: 'Enter the weight in kg.', noGeo: 'Location not available; saving without it.'
+      acceptedMsg: 'Accepted. Log the planting when it goes in.', dayMsg: 'Row day confirmed and added to the record.', kgMsg: 'Enter the weight in kg.', noGeo: 'Location not available; saving without it.', kgMax: 'That is more than one row can give in one harvest. Check the weight (200 kg at most).'
     },
     ar: {
       farmTitle: 'المزرعة', farmLead: 'اقبل حجوزات المطاعم وسجّل العمل في كل صف.', youAre: 'أنت', requests: 'طلبات جديدة', noRequests: 'لا توجد طلبات جديدة الآن.',
@@ -45,7 +45,7 @@
       checks: 'قائمة الفحص', healthy: 'النباتات بحالة جيدة', pests: 'لا آفات أو أمراض', irrigation: 'الري يعمل', sensorOk: 'الحساس في مكانه ويعمل',
       location: 'أضف موقعي إلى هذه الزيارة', saved: 'حُفظ في سجل الصف', rowFor: 'صف لـ', lang: 'English',
       rowDays: 'طلبات يوم الصف', rowDayFor: 'ضيوف من', confirmDay: 'تأكيد يوم الصف',
-      acceptedMsg: 'تم القبول. سجّل الزراعة عند تنفيذها.', dayMsg: 'تم تأكيد يوم الصف وأُضيف إلى السجل.', kgMsg: 'أدخل الوزن بالكيلوغرام.', noGeo: 'الموقع غير متاح؛ سيُحفظ بدونه.'
+      acceptedMsg: 'تم القبول. سجّل الزراعة عند تنفيذها.', dayMsg: 'تم تأكيد يوم الصف وأُضيف إلى السجل.', kgMsg: 'أدخل الوزن بالكيلوغرام.', noGeo: 'الموقع غير متاح؛ سيُحفظ بدونه.', kgMax: 'هذا أكثر مما يعطيه صف واحد في حصاد واحد. تحقق من الوزن (٢٠٠ كغ كحد أقصى).'
     }
   };
   const tr = k => (T[db.ui.lang] || T.en)[k] || T.en[k] || k;
@@ -54,8 +54,21 @@
   const L = s => db.ui.lang !== 'ar' ? s : AR[s] || String(s).replace(/^Row (\d+)$/, 'الصف $1');
   const crops = r => r.crops.map(L).join(db.ui.lang === 'ar' ? '، ' : ', ');
 
+  /* ---------- photos: openly licensed, from Wikimedia Commons, credited on the About page ---------- */
+  const WM = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
+  const PHOTOS = {
+    oasis: { src: WM + '3/38/Liwa_Oasis_-_panoramio_%281%29.jpg/960px-Liwa_Oasis_-_panoramio_%281%29.jpg', alt: 'Farms and date palms between the dunes of Liwa Oasis', credit: 'Xiaotong Gao, CC BY-SA 3.0, Wikimedia Commons', page: 'https://commons.wikimedia.org/wiki/File:Liwa_Oasis_-_panoramio_(1).jpg', where: 'Liwa Oasis' },
+    palms: { src: WM + 'a/a2/Liwa_%D8%B4%D9%8A%D8%A7_-_panoramio.jpg/960px-Liwa_%D8%B4%D9%8A%D8%A7_-_panoramio.jpg', alt: 'Date palm farm in Liwa', credit: 'greeeen2008, CC BY 3.0, Wikimedia Commons', page: 'https://commons.wikimedia.org/wiki/File:Liwa_%D8%B4%D9%8A%D8%A7_-_panoramio.jpg', where: 'Liwa' },
+    rows: { src: WM + '7/79/Rows_of_vegetables_in_a_plastic_greenhouse%2C_Jordan_Valley%2C_Jordan%2C_2018.jpg/960px-Rows_of_vegetables_in_a_plastic_greenhouse%2C_Jordan_Valley%2C_Jordan%2C_2018.jpg', alt: 'Rows of vegetables in a greenhouse', credit: 'MENA Water Review, CC BY 4.0, Wikimedia Commons', page: 'https://commons.wikimedia.org/wiki/File:Rows_of_vegetables_in_a_plastic_greenhouse,_Jordan_Valley,_Jordan,_2018.jpg', where: 'Jordan Valley (example only)' },
+    tomatoes: { src: WM + '7/7b/Cherry_tomatoes_ripening_on_the_vine_on_the_%C3%8Ele_d%27Orl%C3%A9ans.jpg/960px-Cherry_tomatoes_ripening_on_the_vine_on_the_%C3%8Ele_d%27Orl%C3%A9ans.jpg', alt: 'Cherry tomatoes ripening on the vine', credit: 'Wilfredo Rodríguez, CC0, Wikimedia Commons', page: "https://commons.wikimedia.org/wiki/File:Cherry_tomatoes_ripening_on_the_vine_on_the_%C3%8Ele_d'Orl%C3%A9ans.jpg", where: 'example only' },
+    salad: { src: WM + '1/1e/Coleslaw_with_rocket_%28arugula%29_and_lemon_dressing.jpg/960px-Coleslaw_with_rocket_%28arugula%29_and_lemon_dressing.jpg', alt: 'A salad made with rocket leaves', credit: 'Horacio Cambeiro, CC BY-SA 3.0, Wikimedia Commons', page: 'https://commons.wikimedia.org/wiki/File:Coleslaw_with_rocket_(arugula)_and_lemon_dressing.jpg', where: 'example only' }
+  };
+  const pic = (k, cls) => { const p = PHOTOS[k]; return `<figure class="pic ${cls || ''}"><img src="${p.src}" alt="${esc(p.alt)}" loading="lazy"><figcaption>Photo: ${esc(p.credit)}</figcaption></figure>`; };
+
   /* ---------- data ---------- */
-  const PRICE_DEFAULTS = { rowValue: 600, premium: 300, keeperPerVisit: 40, visitsPerMonth: 12, deliveryShare: 250, platformPct: 12, trialDiscountPct: 25 };
+  // Pay mostly for what you receive: a small fixed fee to reserve the row, then a price per kg delivered.
+  // Local vegetables sell for roughly AED 4-9 per kg in UAE shops; the per-kg price adds a premium for grown-to-order produce.
+  const PRICE_DEFAULTS = { reservation: 100, keeperPerVisit: 40, visitsPerMonth: 2, pricePerKg: 10, kgPerMonth: 40, deliveryPerDrop: 15, dropsPerMonth: 4, platformPct: 8 };
 
   function canon(e) { return JSON.stringify({ i: e.i, t: e.t, type: e.type, by: e.by, data: e.data }); }
   function chain(list, type, by, data, t) {
@@ -82,9 +95,9 @@
       ui: { role: 'restaurant', lang: 'en', farmId: 'f1', restaurant: 'Demo restaurant, Dubai' },
       prices: { ...PRICE_DEFAULTS },
       farms: [
-        { id: 'f1', name: 'Demo farm A', area: "Mezaira'a, Liwa", note: 'Family farm with open field and one greenhouse.', crops: ['Cherry tomatoes', 'Cucumbers', 'Rocket (jarjeer)', 'Mint', 'Coriander', 'Okra', 'Zucchini'], rowsFree: 4, rowLength: 30 },
-        { id: 'f2', name: 'Demo farm B', area: 'Hamim, Liwa', note: 'Family farm, open field, date palms on the border.', crops: ['Heritage tomatoes', 'Capsicum', 'Eggplant', 'Dill', 'Lettuce'], rowsFree: 2, rowLength: 25 },
-        { id: 'f3', name: 'Demo farm C', area: 'Arada, Liwa', note: 'Family farm with a shade-net house.', crops: ['Rocket (jarjeer)', 'Purslane (baqla)', 'Mint', 'Radish', 'Spinach'], rowsFree: 3, rowLength: 30 }
+        { id: 'f1', name: 'Demo farm A', area: "Mezaira'a, Liwa", note: 'Family farm with open field and one greenhouse.', crops: ['Cherry tomatoes', 'Cucumbers', 'Rocket (jarjeer)', 'Mint', 'Coriander', 'Okra', 'Zucchini'], rowsFree: 4, rowLength: 30, photo: 'palms' },
+        { id: 'f2', name: 'Demo farm B', area: 'Hamim, Liwa', note: 'Family farm, open field, date palms on the border.', crops: ['Heritage tomatoes', 'Capsicum', 'Eggplant', 'Dill', 'Lettuce'], rowsFree: 2, rowLength: 25, photo: 'oasis' },
+        { id: 'f3', name: 'Demo farm C', area: 'Arada, Liwa', note: 'Family farm with a shade-net house.', crops: ['Rocket (jarjeer)', 'Purslane (baqla)', 'Mint', 'Radish', 'Spinach'], rowsFree: 3, rowLength: 30, photo: 'rows' }
       ],
       rows: [],
       logs: {},
@@ -100,9 +113,9 @@
     chain(L, 'planted', 'farm', { crop: 'Rocket (jarjeer)', note: 'Direct-sown', demo: true }, at(2));
     chain(L, 'planted', 'farm', { crop: 'Cherry tomatoes', note: 'Seedlings transplanted', demo: true }, at(2));
     chain(L, 'input', 'farm', { kind: 'Compost', amount: '40 kg', organic: true, demo: true }, at(3));
-    chain(L, 'visit', 'keeper', { checks: { healthy: true, pests: true, irrigation: true, sensorOk: true }, note: 'Germination even along the row.', demo: true }, at(8));
+    chain(L, 'visit', 'keeper', { checks: { healthy: true, pests: true, irrigation: true, sensorOk: true }, note: 'Germination even along the row.', photoKey: 'rows', demo: true }, at(8));
     chain(L, 'input', 'farm', { kind: 'Neem oil spray', amount: '2 L', organic: true, demo: true }, at(12));
-    chain(L, 'visit', 'keeper', { checks: { healthy: true, pests: false, irrigation: true, sensorOk: true }, note: 'A few aphids on two tomato plants; farm sprayed neem oil.', demo: true }, at(12));
+    chain(L, 'visit', 'keeper', { checks: { healthy: true, pests: false, irrigation: true, sensorOk: true }, note: 'A few aphids on two tomato plants; farm sprayed neem oil.', photoKey: 'tomatoes', demo: true }, at(12));
     chain(L, 'harvest', 'farm', { crop: 'Rocket (jarjeer)', kg: 3.8, demo: true }, at(21));
     chain(L, 'delivered', 'restaurant', { note: 'Received in good condition.', demo: true }, new Date(start + 21 * DAY + 17 * 3600e3).toISOString());
     const S = db.sensor.r1 = [];
@@ -118,6 +131,7 @@
     catch (e) { toast('Could not save. The browser storage may be full: remove some photos or reset the demo.'); return false; }
   }
   let db = load() || seed();
+  db.farms.forEach((f, i) => { f.photo = f.photo || ['palms', 'oasis', 'rows'][i % 3]; });
   db.ui = db.ui || {}; db.prices = { ...PRICE_DEFAULTS, ...(db.prices || {}) };
   save();
 
@@ -151,19 +165,19 @@
 
   function fee(plan) {
     const p = db.prices;
+    const fixed = p.reservation + p.keeperPerVisit * p.visitsPerMonth;
+    const produce = p.pricePerKg * p.kgPerMonth;
+    const delivery = p.deliveryPerDrop * p.dropsPerMonth;
+    const platform = (fixed + produce) * p.platformPct / 100;
+    const discount = plan === 'trial' ? p.reservation : 0; // first month: no reservation fee; the platform pays it, so the farm still gets it
+    const total = fixed + produce + delivery + platform - discount;
     const parts = [
-      ['Farm: row\'s normal market value', p.rowValue],
-      ['Farm: grow-to-order premium', p.premium],
-      [`Row keeper: ${p.visitsPerMonth} visits × ${aed(p.keeperPerVisit)}`, p.keeperPerVisit * p.visitsPerMonth],
-      ['Delivery: share of the weekly chilled run', p.deliveryShare]
+      [`Row reservation and ${p.visitsPerMonth} photo visits by the row keeper`, fixed],
+      [`Produce: about ${p.kgPerMonth} kg × ${aed(p.pricePerKg)} per kg`, produce],
+      [`Chilled delivery: ${p.dropsPerMonth} weekly drops × ${aed(p.deliveryPerDrop)}`, delivery],
+      [`Platform fee (${p.platformPct}%)`, platform]
     ];
-    const base = parts.reduce((s, x) => s + x[1], 0);
-    const platform = base * p.platformPct / 100;
-    parts.push([`Platform fee (${p.platformPct}%)`, platform]);
-    let total = base + platform;
-    let discount = 0;
-    if (plan === 'trial') { discount = total * p.trialDiscountPct / 100; total -= discount; }
-    return { parts, discount, total, toLiwa: p.rowValue + p.premium + p.keeperPerVisit * p.visitsPerMonth };
+    return { parts, discount, total, fixed, perKg: total / p.kgPerMonth, perDish: total / (p.kgPerMonth * 10), toLiwa: fixed + produce };
   }
 
   /* ---------- sensor simulator ---------- */
@@ -258,38 +272,29 @@
     document.documentElement.lang = ar ? 'ar' : 'en';
     document.documentElement.dir = ar ? 'rtl' : 'ltr';
     document.querySelector('.roles').dir = bannerEl.dir = ar ? 'rtl' : 'ltr';
-    bannerEl.innerHTML = ar ? '<b>نموذج أولي.</b> المزارع والمطاعم والأسعار هنا للعرض فقط، وحساس التربة محاكى حتى توصيل الجهاز. كل ما تفعله يُحفظ في هذا المتصفح فقط. <a href="#/about">كيف يعمل النموذج</a>' : bannerEn;
+    bannerEl.innerHTML = ar ? '<b>نسخة تجريبية:</b> المزارع والأسعار والصور أمثلة. <a href="#/about">المزيد</a>' : bannerEn;
     moveIndicator();
   }
 
   function viewHome() {
     setRoleNav(null);
     return `
-      <section class="home-hero">
-        <div>
+      <section class="hero-photo">
+        <img src="${PHOTOS.oasis.src}" alt="${esc(PHOTOS.oasis.alt)}">
+        <div class="hero-text">
           <div class="kicker">Tatweer Hackathon · Track 2: Community</div>
           <h1>Your restaurant's own row on a Liwa farm</h1>
-          <p class="lead">A Dubai or Abu Dhabi restaurant rents a growing row on a Liwa family farm. The farm grows the chef's choice for a guaranteed monthly fee, a young person from Liwa keeps the row's record, and the chef follows it live with dated photos and a tamper-evident record. Each season ends with a <b>row day</b>: the chef brings their team and diners to Liwa to harvest their own row.</p>
-          <div class="btns"><a class="btn primary" href="#/restaurant">Try it as a restaurant</a><a class="btn" href="#/about">How this prototype works</a></div>
+          <p class="lead">A restaurant rents a row on a Liwa family farm. The farm grows what the chef asks for, and the chef watches it grow on their phone.</p>
+          <div class="btns"><button class="btn primary big" id="tourstart">Take the 2-minute tour</button><a class="btn" href="#/restaurant">Explore on my own</a></div>
         </div>
-        <div class="card">
-          <h2>How it works</h2>
-          <ol class="how">
-            <li><span>The chef books a row, picks the crops and pays monthly.</span></li>
-            <li><span>The farm family accepts, plants and logs every input.</span></li>
-            <li><span>A row keeper from Liwa visits, takes in-app photos and checks the sensor.</span></li>
-            <li><span>The harvest travels chilled to the kitchen every week.</span></li>
-            <li><span>On a row day, the chef, team and diners visit the farm and harvest their row.</span></li>
-            <li><span>The fee is split between the farm, the row keeper, delivery and the platform.</span></li>
-          </ol>
-        </div>
+        <small class="hero-credit">Liwa Oasis. Photo: ${esc(PHOTOS.oasis.credit)}</small>
       </section>
       <section class="section">
-        <h2>Try each role</h2>
-        <div class="grid grid-3 role-cards">
-          <a href="#/restaurant"><div class="card"><h3>Restaurant</h3><p class="muted">Book a row, follow it live, confirm deliveries, print the menu card.</p></div></a>
-          <a href="#/farm"><div class="card"><h3>Farm</h3><p class="muted">Accept bookings and log planting, inputs and harvests. English and Arabic.</p></div></a>
-          <a href="#/keeper"><div class="card"><h3>Row keeper</h3><p class="muted">Visit a row, take a photo, tick the checklist. English and Arabic.</p></div></a>
+        <h2>How it works</h2>
+        <div class="grid grid-3 how-cards">
+          <div class="card"><div class="how-n">1</div>${pic('salad')}<h3>The chef books a row</h3><p class="muted">Pick the crops. Pay a small monthly fee, then pay per kilo delivered.</p></div>
+          <div class="card"><div class="how-n">2</div>${pic('palms')}<h3>A Liwa family farm grows it</h3><p class="muted">The farm logs planting and harvests. A young person from Liwa visits and takes photos.</p></div>
+          <div class="card"><div class="how-n">3</div>${pic('tomatoes')}<h3>The kitchen gets it every week</h3><p class="muted">Chilled delivery, a live page for the row, and a row day for diners to visit Liwa.</p></div>
         </div>
       </section>`;
   }
@@ -321,23 +326,26 @@
     return `
       <a href="#/restaurant" class="muted">← Your rows</a>
       <h1>Choose a Liwa farm</h1>
-      <p class="lead">Each farm lists the crops it can grow this season and how many rows are free.</p>
+      <p class="lead">Pick a farm. Each one shows what it can grow this season.</p>
       <div class="grid grid-2">${db.farms.map(f => `
-        <div class="card">
+        <div class="card farm-card">
+          ${pic(f.photo || 'palms', 'card-pic')}
           <div class="row-head"><div><h3>${esc(f.name)}</h3><div class="muted">${esc(f.area)}</div></div><span class="pill ${f.rowsFree ? 'green' : 'red'}">${f.rowsFree} row${f.rowsFree === 1 ? '' : 's'} free</span></div>
           <p style="margin:10px 0">${esc(f.note)}</p>
           <div class="chips" style="margin-bottom:12px">${f.crops.map(c => `<span class="pill">${esc(c)}</span>`).join('')}</div>
-          <div class="muted" style="margin-bottom:12px">Rows are about ${f.rowLength} m long.</div>
           <a class="btn primary" href="#/restaurant/book/${f.id}" ${f.rowsFree ? '' : 'aria-disabled="true"'}>Rent a row here</a>
         </div>`).join('')}</div>`;
   }
 
   function feeTable(plan) {
     const x = fee(plan);
-    return `<table class="fee">${x.parts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${aed(v)}</td></tr>`).join('')}
-      ${x.discount ? `<tr><td>4-week trial discount (${db.prices.trialDiscountPct}%)</td><td>− ${aed(x.discount)}</td></tr>` : ''}
+    return `<div class="price-big"><b>${aed(x.total)}</b><span>a month, for about ${db.prices.kgPerMonth} kg</span></div>
+      <p class="price-dish">About <b>AED ${x.perDish.toFixed(2)} per dish</b> (100 g of produce on a plate)</p>
+      <details class="fee-details"><summary>See the breakdown</summary>
+      <table class="fee">${x.parts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${aed(v)}</td></tr>`).join('')}
+      ${x.discount ? `<tr><td>First month: no reservation fee (the platform pays it to the farm)</td><td>− ${aed(x.discount)}</td></tr>` : ''}
       <tr class="total"><td>Per month</td><td>${aed(x.total)}</td></tr></table>
-      <p class="muted" style="margin:8px 0 0">${x.toLiwa > x.total ? `You pay ${aed(x.total)}. The farm family and row keeper still receive ${aed(x.toLiwa)} in Liwa; the platform covers the difference.` : `${aed(x.toLiwa)} of your ${aed(x.total)} stays in Liwa each month (farm family and row keeper).`} <b>Illustrative prices:</b> the real ones are being set from interviews with chefs and farmers.</p>`;
+      <p class="muted" style="margin:8px 0 0">You pay mainly for what is delivered: if the row gives less, you pay less. ${aed(x.toLiwa)} of it stays in Liwa with the farm family and the row keeper. Local vegetables cost roughly AED 4–9 per kg in UAE shops; the extra pays for a row grown only for you, with photos and delivery. <b>Illustrative prices</b> until we have interviewed chefs and farmers.</p></details>`;
   }
 
   function viewBook(farmId) {
@@ -354,15 +362,16 @@
           <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">Crops to grow (up to 3)</legend>
             <div class="chips">${f.crops.map((c, i) => `<label class="chip-check"><input type="checkbox" name="crops" value="${esc(c)}" ${i === 0 ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div>
             <small class="muted" id="cropmsg"></small></fieldset>
-          <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">Plan</legend>
+          <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">How long</legend>
             <div class="options">
-              <label class="option"><input type="radio" name="plan" value="trial" checked><span><b>4-week trial row</b><br><span class="muted">Try it before committing to a season.</span></span></label>
-              <label class="option"><input type="radio" name="plan" value="season"><span><b>Season row</b><br><span class="muted">One full growing season, ready for your menu.</span></span></label>
+              <label class="option"><input type="radio" name="plan" value="trial" checked><span><b>Try it for a month</b><br><span class="muted">No reservation fee in the first month.</span></span></label>
+              <label class="option"><input type="radio" name="plan" value="season"><span><b>A full season</b><br><span class="muted">October to April, ready for your menu.</span></span></label>
             </div></fieldset>
-          <label class="field"><span>Delivery day</span><select name="deliveryDay">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(d => `<option ${d === 'Thursday' ? 'selected' : ''}>${d}</option>`).join('')}</select><small>One shared chilled van serves every restaurant on the route that day.</small></label>
-          <button class="btn primary" type="submit">Send booking request to the farm</button>
+          <input type="hidden" name="deliveryDay" value="Thursday">
+          <p class="muted" style="margin:0 0 14px">Deliveries come every Thursday in a shared chilled van.</p>
+          <button class="btn primary big" type="submit">Book this row</button>
         </form>
-        <div class="card" id="feecard"><h2>Monthly fee</h2><div id="feetable">${feeTable('trial')}</div></div>
+        <div class="card" id="feecard"><h2>What it costs</h2><div id="feetable">${feeTable('trial')}</div></div>
       </div>`;
   }
 
@@ -389,8 +398,10 @@
       f.rowsFree = Math.max(0, f.rowsFree - 1);
       db.sensor[r.id] = [];
       addEntry(r.id, 'booked', 'restaurant', { restaurant, crops, plan: r.plan, deliveryDay: r.deliveryDay, monthlyFeeAED: Math.round(fee(r.plan).total) });
-      toast('Booking sent. Switch to the Farm view to accept it.');
-      location.hash = '#/row/' + r.id;
+      if (db.ui.tour && !db.ui.tour.rowId) db.ui.tour.rowId = r.id;
+      save();
+      toast('Booked. The farm now needs to accept it.');
+      location.hash = db.ui.tour && db.ui.tour.rowId === r.id ? '#/farm' : '#/row/' + r.id;
     });
   }
 
@@ -399,7 +410,7 @@
     const f = farmOf(r.farmId), st = statusOf(id), L = logOf(id);
     const role = db.ui.role || 'restaurant'; setRoleNav('record');
     document.querySelector('[data-role=record]').href = '#/row/' + id;
-    const photos = L.filter(e => e.type === 'visit' && e.data.photo);
+    const photos = L.filter(e => e.type === 'visit' && (e.data.photo || e.data.photoKey));
     const harvests = L.filter(e => e.type === 'harvest');
     const totalKg = harvests.reduce((s, e) => s + Number(e.data.kg || 0), 0);
     const stepIdx = STEPS.indexOf(st);
@@ -415,26 +426,28 @@
       </div>
       <div class="steps" aria-label="Row status">${st === 'declined' ? '<span class="now">Declined by the farm</span>' : STEPS.map((s, i) => `<span class="${i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}">${STEP_LABEL[s]}</span>`).join('')}</div>
 
+      <div class="grid summary-stats section"><div class="stat"><b>${totalKg.toFixed(1)} kg</b><span>harvested so far</span></div><div class="stat"><b>${photos.length}</b><span>photos</span></div><div class="stat"><b>${esc(r.deliveryDay)}</b><span>delivery day</span></div></div>
+
       ${role === 'restaurant' && canConfirm ? `<div class="card section no-print" style="border-color:var(--green)"><div class="row-head"><div><h3>Harvest on its way</h3><div class="muted">${esc(lastHarvest.data.crop)} · ${Number(lastHarvest.data.kg).toFixed(1)} kg, harvested ${fmtDate(lastHarvest.t)}</div></div><button class="btn primary" id="confirm">Confirm delivery received</button></div></div>` : ''}
 
       ${rowDayBlock(r, role, st)}
 
-      <section class="section card"><div class="row-head"><h2>Soil, live</h2><span class="muted" id="simnote"></span></div><div id="sensors">${sensorBlock(id)}</div></section>
-
       <section class="section card"><h2>Photos from the row</h2>
-        ${photos.length ? `<div class="photos">${photos.slice().reverse().map(e => `<figure class="photo" style="margin:0"><img src="${e.data.photo}" alt="Row photo taken ${fmtTime(e.t)}"><div>${fmtTime(e.t)}${e.data.geo ? ' · location saved' : ''}</div></figure>`).join('')}</div>` : '<div class="empty">No photos yet. The row keeper adds them on each visit.</div>'}
+        ${photos.length ? `<div class="photos">${photos.slice().reverse().map(e => { const ex = e.data.photoKey && PHOTOS[e.data.photoKey]; return `<figure class="photo" style="margin:0"><img src="${ex ? ex.src : e.data.photo}" alt="${ex ? 'Example photo: ' + esc(ex.alt) : 'Row photo taken ' + fmtTime(e.t)}" loading="lazy"><div>${fmtTime(e.t)}${e.data.geo ? ' · location saved' : ''}${ex ? `<br><span class="muted">Example photo, not this row. ${esc(ex.credit)}</span>` : ''}</div></figure>`; }).join('')}</div>` : '<div class="empty">No photos yet. The row keeper adds them on each visit.</div>'}
       </section>
 
       <section class="section card"><div class="row-head"><h2>Harvests</h2><div class="stat" style="text-align:right"><b>${totalKg.toFixed(1)} kg</b><span>total so far</span></div></div>
         ${harvests.length ? `<table class="simple"><thead><tr><th>Date</th><th>Crop</th><th class="num">kg</th></tr></thead><tbody>${harvests.slice().reverse().map(e => `<tr><td>${fmtDate(e.t)}</td><td>${esc(e.data.crop)}</td><td class="num">${Number(e.data.kg).toFixed(1)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No harvest yet.</div>'}
       </section>
 
-      <section class="section card">
-        <div class="row-head"><h2>The row's record</h2><button class="btn small no-print" id="verify">Check the record</button></div>
+      <details class="section card more"><summary><h2>Soil sensor</h2><span class="muted">Simulated readings</span></summary><div class="row-head"><span class="muted" id="simnote"></span></div><div id="sensors">${sensorBlock(id)}</div></details>
+
+      <details class="section card more" id="recordbox"><summary><h2>Full record and tamper check</h2><span class="muted">${L.length} entries</span></summary>
+        <div class="row-head"><span></span><button class="btn small no-print" id="verify">Check the record</button></div>
         <p class="muted" style="margin-top:0">Tamper-evident: every entry carries a fingerprint of the entry before it, so if an old entry is edited the check below fails and shows where. It proves entries were not changed after saving, not that they were true when entered; in this prototype the record lives on this device only.</p>
         <div id="verifyout" aria-live="polite"></div>
         <ol class="record">${L.slice().reverse().map((e, n) => `<li data-i="${e.i}" style="--n:${Math.min(n, 8)}"><div><time datetime="${e.t}">${fmtTime(e.t)}</time><div class="who">${WHO[e.by] || esc(e.by)}${e.data && e.data.demo ? ' · demo' : ''}</div></div><div>${describe(e)}<div class="hash">#${e.i} · SHA-256 ${e.hash.slice(0, 16)}…</div></div></li>`).join('')}</ol>
-      </section>`;
+      </details>`;
   }
 
   function rowDayBlock(r, role, st) {
@@ -458,6 +471,7 @@
       const v = verify(id);
       out.className = 'verify-banner ' + (v.ok ? 'good' : 'bad');
       document.querySelectorAll('.record li').forEach(li => li.classList.toggle('broken', !v.ok && +li.dataset.i === v.at));
+      if (!v.ok) { const box = document.getElementById('recordbox'); if (box) box.open = true; }
       out.innerHTML = v.ok ? `<span class="verify-ok">Record intact.</span> ${v.count} entries checked, none changed since they were saved.` : `<span class="verify-bad">Record broken at entry #${v.at}:</span> ${esc(v.why)}.`;
     };
     document.getElementById('verify').addEventListener('click', () => {
@@ -523,6 +537,8 @@
 
   function viewFarm() {
     db.ui.role = 'farm'; save(); setRoleNav('farm');
+    const tr0 = db.ui.tour && db.ui.tour.rowId && rowOf(db.ui.tour.rowId);
+    if (tr0) db.ui.farmId = tr0.farmId;
     const f = farmOf(db.ui.farmId) || db.farms[0];
     const rows = db.rows.filter(r => r.farmId === f.id);
     const req = rows.filter(r => statusOf(r.id) === 'requested');
@@ -545,10 +561,7 @@
     const pick = document.getElementById('farmpick');
     if (pick) pick.addEventListener('change', () => { db.ui.farmId = pick.value; save(); render(); });
     document.querySelectorAll('[data-accept]').forEach(b => b.addEventListener('click', () => {
-      const r = rowOf(b.dataset.accept), f = farmOf(r.farmId);
-      const n = db.rows.filter(x => x.farmId === f.id && x.label).length + 1;
-      r.label = 'Row ' + (n + 2);
-      addEntry(r.id, 'accepted', 'farm', { farm: f.name, row: r.label });
+      acceptRow(b.dataset.accept);
       toast(tr('acceptedMsg')); render();
     }));
     document.querySelectorAll('[data-confirmday]').forEach(b => b.addEventListener('click', () => {
@@ -593,7 +606,7 @@
         <label class="chip-check" style="margin-bottom:14px"><input type="checkbox" name="organic"> ${tr('organic')}</label>
         <label class="field"><span>${tr('note')}</span><input type="text" name="note"></label>`;
     }
-    if (kind === 'harvest') { title = tr('logHarvest'); body = cropSel + `<label class="field"><span>${tr('kg')}</span><input type="number" name="kg" min="0.1" step="0.1" required inputmode="decimal"></label>`; }
+    if (kind === 'harvest') { title = tr('logHarvest'); body = cropSel + `<label class="field"><span>${tr('kg')}</span><input type="number" name="kg" min="0.1" max="200" step="0.1" required inputmode="decimal"></label>`; }
     if (kind === 'visit') {
       title = tr('startVisit');
       body = `<label class="field"><span>${tr('photo')}</span><input type="file" name="photo" accept="image/*" capture="environment"><small>${tr('photoHint')}</small></label>
@@ -644,7 +657,7 @@
       let data = {};
       if (kind === 'planted') data = { crop: form.crop.value, note: form.note.value.trim() };
       if (kind === 'input') data = { kind: form.kind.value, amount: form.amount.value.trim(), organic: form.organic.checked, note: form.note.value.trim() };
-      if (kind === 'harvest') { const kg = parseFloat(form.kg.value); if (!(kg > 0)) { toast(tr('kgMsg')); btn.disabled = false; return; } data = { crop: form.crop.value, kg }; }
+      if (kind === 'harvest') { const kg = parseFloat(form.kg.value); if (!(kg > 0)) { toast(tr('kgMsg')); btn.disabled = false; return; } if (kg > 200) { toast(tr('kgMax')); btn.disabled = false; return; } data = { crop: form.crop.value, kg }; }
       if (kind === 'visit') {
         data = { checks: { healthy: form.healthy.checked, pests: form.pests.checked, irrigation: form.irrigation.checked, sensorOk: form.sensorOk.checked }, note: form.note.value.trim() };
         if (photo) data.photo = photo;
@@ -652,7 +665,8 @@
       }
       addEntry(id, kind, kind === 'visit' ? 'keeper' : 'farm', data);
       toast(tr('saved'));
-      location.hash = '#/row/' + id;
+      const s2 = db.ui.tour && db.ui.tour.rowId === id && tourStep();
+      location.hash = s2 && s2.go ? s2.go : '#/row/' + id;
     });
   }
 
@@ -675,19 +689,21 @@
           <li>The soil sensor: readings are generated until an ESP32 sensor is connected (firmware is in the repository)</li>
           <li>Farms, restaurants and the first demo row</li>
           <li>Prices: illustrative until set from interviews</li>
+          <li>Photos: openly licensed example photos, not photos of these farms</li>
           <li>Payments and delivery are not processed</li>
           <li>Data lives in this browser only; there is no shared server yet, so one person plays every role</li>
           <li>The record proves entries were not changed after saving, not that they were true; a shared server keeping a copy of each fingerprint is needed before a farm could not rewrite the whole chain</li></ul></div>
       </div>
       <section class="section card"><h2>Pricing assumptions (AED)</h2><p class="muted" style="margin-top:0">Change these to test a price. They update every fee shown in the app.</p>
         <form id="priceform" class="grid grid-3">
-          ${field('rowValue', 'Row\'s normal market value per month')}
-          ${field('premium', 'Grow-to-order premium per month')}
+          ${field('reservation', 'Row reservation per month (to the farm)')}
           ${field('keeperPerVisit', 'Row keeper pay per visit')}
           ${field('visitsPerMonth', 'Row keeper visits per month')}
-          ${field('deliveryShare', 'Delivery share per month')}
+          ${field('pricePerKg', 'Produce price per kg')}
+          ${field('kgPerMonth', 'Expected kg per month')}
+          ${field('deliveryPerDrop', 'Delivery per weekly drop')}
+          ${field('dropsPerMonth', 'Deliveries per month')}
           ${field('platformPct', 'Platform fee (%)')}
-          ${field('trialDiscountPct', 'Trial discount (%)')}
         </form>
         <div class="btns"><button class="btn primary" id="saveprices">Save prices</button><button class="btn" id="defprices">Restore defaults</button></div>
       </section>
@@ -695,6 +711,7 @@
         <p>This quietly changes the weight of a harvest in the demo row's saved data, the way someone might try to fake a record. Then open the row page: the check shows exactly which entry was changed.</p>
         <div class="btns"><button class="btn danger" id="tamper">Change a saved harvest weight</button><a class="btn" href="#/row/r1">Open the demo row</a></div>
       </section>
+      <section class="section card"><h2>Photo credits</h2><p class="muted" style="margin-top:0">All photos are openly licensed and shown from Wikimedia Commons. They are examples: none of them shows a farm or row in this demo.</p><ul class="credits">${Object.values(PHOTOS).map(p => `<li><a href="${p.page}" target="_blank" rel="noopener">${esc(p.alt)}</a> (${esc(p.where)}): ${esc(p.credit)}</li>`).join('')}</ul></section>
       <section class="section card"><h2>Start over</h2><p>Clears everything on this device and restores the demo data.</p><button class="btn danger" id="reset">Reset the demo</button></section>`;
   }
   function bindAbout() {
@@ -715,13 +732,48 @@
     });
   }
 
+  /* ---------- guided tour: one step at a time, with "do it for me" ---------- */
+  function acceptRow(id) {
+    const r = rowOf(id), f = farmOf(r.farmId);
+    const n = db.rows.filter(x => x.farmId === f.id && x.label).length + 1;
+    r.label = 'Row ' + (n + 2);
+    addEntry(r.id, 'accepted', 'farm', { farm: f.name, row: r.label });
+  }
+  function tourStep() {
+    const t = db.ui.tour; if (!t) return null;
+    const id = t.rowId, r = id && rowOf(id);
+    if (!r) return { n: 1, who: 'You are the chef', text: 'Book a row on a Liwa farm: pick your crops and press "Book this row".', go: '#/restaurant/book/f1',
+      doIt: () => { const f = farmOf('f1'); const crops = ['Cherry tomatoes', 'Rocket (jarjeer)']; const nr = { id: uid('r'), farmId: 'f1', label: '', restaurant: db.ui.restaurant, crops, plan: 'trial', deliveryDay: 'Thursday', created: new Date().toISOString() }; db.rows.push(nr); f.rowsFree = Math.max(0, f.rowsFree - 1); db.sensor[nr.id] = []; addEntry(nr.id, 'booked', 'restaurant', { restaurant: nr.restaurant, crops, plan: 'trial', deliveryDay: 'Thursday', monthlyFeeAED: Math.round(fee('trial').total) }); t.rowId = nr.id; save(); return '#/farm'; } };
+    const L2 = logOf(id), st = statusOf(id), has = k => L2.some(e => e.type === k);
+    if (st === 'requested') return { n: 2, who: 'Now you are the farm', text: 'A booking has arrived. Press "Accept".', go: '#/farm', doIt: () => { acceptRow(id); return '#/log/' + id + '/planted'; } };
+    if (st === 'accepted') return { n: 3, who: 'You are still the farm', text: 'Plant the crop, then log it: press "Save to record".', go: '#/log/' + id + '/planted', doIt: () => { addEntry(id, 'planted', 'farm', { crop: r.crops[0], note: 'Seedlings transplanted' }); return '#/log/' + id + '/visit'; } };
+    if (!has('visit')) return { n: 4, who: 'Now you are the row keeper', text: 'Visit the row, take a photo and tick the checklist. Then press "Save to record".', go: '#/log/' + id + '/visit', doIt: () => { addEntry(id, 'visit', 'keeper', { checks: { healthy: true, pests: true, irrigation: true, sensorOk: true }, note: 'Plants are up and even.', photoKey: 'rows' }); return '#/log/' + id + '/harvest'; } };
+    if (!has('harvest')) return { n: 5, who: 'Back to the farm', text: 'Weeks later: log the first harvest in kg.', go: '#/log/' + id + '/harvest', doIt: () => { addEntry(id, 'harvest', 'farm', { crop: r.crops[0], kg: 4.5 }); return '#/row/' + id; } };
+    return { n: 6, who: 'You are the chef again', text: 'This is your row\'s live page: photos, harvests and the record. Confirm the delivery, ask for a row day, or print the menu card.', go: '#/row/' + id, last: true };
+  }
+  function tourBar() {
+    let bar = document.getElementById('tourbar');
+    const s = tourStep();
+    if (!s) { if (bar) bar.remove(); document.body.classList.remove('touring'); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'tourbar'; bar.className = 'tourbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Tour'); document.body.appendChild(bar); }
+    document.body.classList.add('touring');
+    const here = location.hash === s.go;
+    bar.innerHTML = `<div class="tour-in"><div class="tour-dots" aria-label="Step ${s.n} of 6">${[1, 2, 3, 4, 5, 6].map(i => `<i class="${i < s.n ? 'done' : i === s.n ? 'now' : ''}"></i>`).join('')}</div>
+      <div class="tour-text"><b>Step ${s.n} of 6 · ${s.who}</b><span>${s.text}</span></div>
+      <div class="tour-btns">${s.last ? `<button class="btn primary" id="tourend">Finish the tour</button>` : `${here ? '' : `<a class="btn" href="${s.go}">Show me</a>`}<button class="btn primary" id="tourdo">Do it for me</button>`}<button class="btn small ghost" id="tourclose" aria-label="Close the tour">✕</button></div></div>`;
+    const d = document.getElementById('tourdo'); if (d) d.onclick = () => { const next = s.doIt(); toast('Done. Next step.'); if (location.hash === next) render(); else location.hash = next; };
+    const e = document.getElementById('tourend'); if (e) e.onclick = () => { delete db.ui.tour; save(); tourBar(); toast('Tour finished. Explore freely.'); };
+    document.getElementById('tourclose').onclick = () => { delete db.ui.tour; save(); tourBar(); };
+  }
+  function startTour() { db.ui.tour = {}; db.ui.restaurant = db.ui.restaurant || 'Demo restaurant, Dubai'; save(); location.hash = '#/restaurant/book/f1'; }
+
   /* ---------- router ---------- */
   function render() {
     stopSim();
     const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
     const [a, b, c] = parts;
     let html = '', bind = null;
-    if (!a) html = viewHome();
+    if (!a) { html = viewHome(); bind = () => { const t = document.getElementById('tourstart'); if (t) t.onclick = startTour; }; }
     else if (a === 'restaurant' && !b) html = viewRestaurant();
     else if (a === 'restaurant' && b === 'farms') html = viewFarms();
     else if (a === 'restaurant' && b === 'book') { html = viewBook(c); bind = () => bindBook(c); }
@@ -735,6 +787,7 @@
     $app.innerHTML = html;
     chromeLang(a);
     if (bind) bind();
+    tourBar();
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', () => { render(); $app.focus({ preventScroll: true }); });
