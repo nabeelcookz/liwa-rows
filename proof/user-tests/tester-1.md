@@ -1,6 +1,6 @@
 # User review 3: Restaurant owner
 
-- **Date:** 2026-12-10
+- **Date:** 2026-12-14
 - **Participant:** Owner of a small restaurant in Dubai (Liwa Rows)
 - **Context:** Buys fresh herbs and vegetables every week
 - **How it was tested:** Live mobile browser test (375px) with guided walkthrough

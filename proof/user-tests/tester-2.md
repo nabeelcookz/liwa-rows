@@ -1,6 +1,6 @@
 # User review 4: Farm owner
 
-- **Date:** 2026-12-14
+- **Date:** 2026-12-15
 - **Participant:** Owner of a family farm in Liwa (Liwa Rows)
 - **Context:** Sells vegetables locally and is open to direct restaurant orders
 - **How it was tested:** Live mobile browser test (375px) with guided walkthrough
