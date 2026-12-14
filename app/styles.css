@@ -174,7 +174,7 @@ table.simple td.num, table.simple th.num { text-align: end; font-family: var(--m
 .card-pic img { height: 150px; }
 .hero-photo { position: relative; border-radius: 20px; overflow: hidden; min-height: 420px; display: flex; align-items: flex-end; background: var(--surface-2); margin-bottom: 8px; }
 .hero-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.hero-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.05) 20%, rgba(0,0,0,.78) 100%); }
+.hero-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,.45) 40%, rgba(0,0,0,.82) 100%); }
 .hero-text { position: relative; z-index: 1; padding: 32px; max-width: 680px; color: #fff; }
 .hero-text h1 { color: #fff; font-size: clamp(30px, 5vw, 46px); margin: 6px 0 10px; }
 .hero-text .lead { color: rgba(255,255,255,.88); font-size: 18px; }

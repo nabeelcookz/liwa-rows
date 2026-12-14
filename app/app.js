@@ -408,7 +408,7 @@
   function viewRow(id) {
     const r = rowOf(id); if (!r) return '<p>Row not found. <a href="#/restaurant">Back</a></p>';
     const f = farmOf(r.farmId), st = statusOf(id), L = logOf(id);
-    const role = db.ui.role || 'restaurant'; setRoleNav('record');
+    const role = db.ui.tour && db.ui.tour.rowId === id ? 'restaurant' : (db.ui.role || 'restaurant'); setRoleNav('record');
     document.querySelector('[data-role=record]').href = '#/row/' + id;
     const photos = L.filter(e => e.type === 'visit' && (e.data.photo || e.data.photoKey));
     const harvests = L.filter(e => e.type === 'harvest');
@@ -421,7 +421,7 @@
       <a href="${back}" class="muted no-print">← Back</a>
       <div class="row-head">
         <div><div class="kicker">${esc(r.restaurant)}'s row</div><h1>${esc(f.name)} · ${esc(r.label || 'row to be assigned')}</h1>
-        <div class="muted">${esc(f.area)} · ${esc(r.crops.join(', '))} · ${r.plan === 'trial' ? '4-week trial' : 'season'} · deliveries on ${esc(r.deliveryDay)}</div></div>
+        <div class="muted">${esc(f.area)} · ${esc(r.crops.join(', '))} · ${r.plan === 'trial' ? 'trial month' : 'full season'} · deliveries on ${esc(r.deliveryDay)}</div></div>
         <div class="btns no-print"><a class="btn" href="#/card/${r.id}">Menu card</a><button class="btn" id="dl">Download record</button></div>
       </div>
       <div class="steps" aria-label="Row status">${st === 'declined' ? '<span class="now">Declined by the farm</span>' : STEPS.map((s, i) => `<span class="${i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}">${STEP_LABEL[s]}</span>`).join('')}</div>
