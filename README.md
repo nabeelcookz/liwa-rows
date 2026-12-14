@@ -46,22 +46,24 @@ Most of the value of visits to Al Dhafra leaves when the visitors do. Liwa farms
 | Shared server so several phones see the same row | Not built | Planned: the prototype saves data in one browser |
 | Payments and delivery | Not built | Planned |
 
-**Assumptions in the prototype:** prices are illustrative (AED 600 row value, AED 300 premium, AED 40 per row-keeper visit × 12, AED 250 delivery share, 12% platform fee) and can be changed on the "How this prototype works" page. Sensor readings follow a simple daily pattern: irrigation at 06:00, soil temperature peaking in the afternoon, salinity drifting slowly.
+**Assumptions in the prototype:** prices are illustrative (see the table below) and can be changed on the "How this prototype works" page. Photos are openly licensed examples from Wikimedia Commons, credited in the app; none of them shows a farm in this demo. Sensor readings follow a simple daily pattern: irrigation at 06:00, soil temperature peaking in the afternoon, salinity drifting slowly.
 
 ### Money per row (illustrative, per month)
 
-| | Season row | 4-week trial |
-| --- | --- | --- |
-| Farm: row's normal market value | AED 600 | AED 600 |
-| Farm: grow-to-order premium | AED 300 | AED 300 |
-| Row keeper: 12 visits × AED 40 | AED 480 | AED 480 |
-| Delivery: share of a weekly chilled run | AED 250 | AED 250 |
-| Platform fee (12%) | AED 196 | AED 196 |
-| Trial discount (25%) | | − AED 456 |
-| **Restaurant pays** | **AED 1,826** | **AED 1,369** |
-| **Stays in Liwa (farm + keeper)** | **AED 1,380** | **AED 1,380** |
+Restaurants pay mostly for what they receive: a small fixed fee to reserve the row, then a price per kg delivered. If the row gives less, the restaurant pays less.
 
-These are our guesses, not quotes. In the trial the platform absorbs the discount, so the farm and keeper are paid the same and the platform loses about AED 260 per trial month: a deliberate cost of winning a restaurant. The biggest open question is whether a chef will pay about AED 1,800 a month for one row: the interviews in `proof/interviews/` test that. If chefs will not, the levers are fewer keeper visits, shorter rows, or a row shared by two restaurants.
+| | Full season | First month (trial) |
+| --- | --- | --- |
+| Row reservation (to the farm) | AED 100 | AED 0 (the platform pays it) |
+| Row keeper: 2 photo visits × AED 40 | AED 80 | AED 80 |
+| Produce: about 40 kg × AED 10 per kg | AED 400 | AED 400 |
+| Chilled delivery: 4 weekly drops × AED 15 | AED 60 | AED 60 |
+| Platform fee (8% of reservation, keeper and produce) | AED 46 | AED 46 |
+| **Restaurant pays** | **about AED 686** | **about AED 586** |
+| **Stays in Liwa (farm + keeper)** | **AED 580** | **AED 580** |
+| **Cost per dish (100 g of produce)** | **about AED 1.72** | **about AED 1.47** |
+
+Why these numbers: local vegetables sell for roughly AED 4 to 9 per kg in UAE shops ([Emirates 24|7](https://www.emirates247.com/uae/uae-vegetable-prices-fall-by-up-to-42-as-local-farm-produce-reaches-shelves/7846)). We first priced a row at about AED 1,826 a month, which was several times the shop price per kg and too expensive. The new model charges AED 10 per kg, a premium over shop prices for produce grown to order, delivered and recorded, and keeps the fixed part small. These are our guesses, not quotes: the interviews in `proof/interviews/` test whether chefs would pay this and what farms need. Prices can be changed on the "How this prototype works" page of the app.
 
 ## 5. Proof
 
