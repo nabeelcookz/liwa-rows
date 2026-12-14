@@ -63,7 +63,7 @@
     tomatoes: { src: WM + '7/7b/Cherry_tomatoes_ripening_on_the_vine_on_the_%C3%8Ele_d%27Orl%C3%A9ans.jpg/960px-Cherry_tomatoes_ripening_on_the_vine_on_the_%C3%8Ele_d%27Orl%C3%A9ans.jpg', alt: 'Cherry tomatoes ripening on the vine', credit: 'Wilfredo Rodríguez, CC0, Wikimedia Commons', page: "https://commons.wikimedia.org/wiki/File:Cherry_tomatoes_ripening_on_the_vine_on_the_%C3%8Ele_d'Orl%C3%A9ans.jpg", where: 'example only' },
     salad: { src: WM + '1/1e/Coleslaw_with_rocket_%28arugula%29_and_lemon_dressing.jpg/960px-Coleslaw_with_rocket_%28arugula%29_and_lemon_dressing.jpg', alt: 'A salad made with rocket leaves', credit: 'Horacio Cambeiro, CC BY-SA 3.0, Wikimedia Commons', page: 'https://commons.wikimedia.org/wiki/File:Coleslaw_with_rocket_(arugula)_and_lemon_dressing.jpg', where: 'example only' }
   };
-  const pic = (k, cls) => { const p = PHOTOS[k]; return `<figure class="pic ${cls || ''}"><img src="${p.src}" alt="${esc(p.alt)}" loading="lazy"><figcaption>Photo: ${esc(p.credit)}</figcaption></figure>`; };
+  const pic = (k, cls) => { const p = PHOTOS[k]; return `<figure class="pic ${cls || ''}" tabindex="0"><img src="${p.src}" alt="${esc(p.alt)}" loading="lazy"><figcaption>Photo: ${esc(p.credit)}</figcaption></figure>`; };
 
   /* ---------- data ---------- */
   // Pay mostly for what you receive: a small fixed fee to reserve the row, then a price per kg delivered.
@@ -433,7 +433,7 @@
       ${rowDayBlock(r, role, st)}
 
       <section class="section card"><h2>Photos from the row</h2>
-        ${photos.length ? `<div class="photos">${photos.slice().reverse().map(e => { const ex = e.data.photoKey && PHOTOS[e.data.photoKey]; return `<figure class="photo" style="margin:0"><img src="${ex ? ex.src : e.data.photo}" alt="${ex ? 'Example photo: ' + esc(ex.alt) : 'Row photo taken ' + fmtTime(e.t)}" loading="lazy"><div>${fmtTime(e.t)}${e.data.geo ? ' · location saved' : ''}${ex ? `<br><span class="muted">Example photo, not this row. ${esc(ex.credit)}</span>` : ''}</div></figure>`; }).join('')}</div>` : '<div class="empty">No photos yet. The row keeper adds them on each visit.</div>'}
+        ${photos.length ? `<div class="photos">${photos.slice().reverse().map(e => { const ex = e.data.photoKey && PHOTOS[e.data.photoKey]; return `<figure class="photo${ex ? ' pic' : ''}" style="margin:0" tabindex="0"><img src="${ex ? ex.src : e.data.photo}" alt="${ex ? 'Example photo: ' + esc(ex.alt) : 'Row photo taken ' + fmtTime(e.t)}" loading="lazy"><div>${fmtTime(e.t)}${e.data.geo ? ' · location saved' : ''}${ex ? `<br><span class="muted">Example photo, not this row.</span>` : ''}</div>${ex ? `<figcaption>Photo: ${esc(ex.credit)}</figcaption>` : ''}</figure>`; }).join('')}</div>` : '<div class="empty">No photos yet. The row keeper adds them on each visit.</div>'}
       </section>
 
       <section class="section card"><div class="row-head"><h2>Harvests</h2><div class="stat" style="text-align:right"><b>${totalKg.toFixed(1)} kg</b><span>total so far</span></div></div>
