@@ -3,9 +3,11 @@
 **A restaurant rents its own growing row on a Liwa family farm, and follows it live.**
 Tatweer Hackathon Edition 2 · Track 2: Community ("From visitors to opportunity")
 
-**Try the prototype:** https://nabeelcookz.github.io/liwa-rows/app/ (works on a phone; no account needed)
+**[Try the Live Prototype](https://nabeelcookz.github.io/liwa-rows/app/)** *(works on a phone; no account needed)*
 
-> Prototype status (10 December 2026). Farms, restaurants and prices in the app are demo placeholders, and the soil sensor is simulated until hardware is connected. Sections marked **TODO** are filled in as real interviews and tests happen. Nothing in this repository is presented as real evidence unless it is in `proof/`.
+![Liwa Rows live demo](docs/demo.png)
+
+> **Prototype status:** Farms, restaurants and prices in the app are demo placeholders, and the soil sensor is simulated until hardware is connected. Real user-test evidence is in [`proof/user-tests/`](proof/user-tests/).
 
 ## 1. Who in Al Dhafra gains
 
@@ -67,11 +69,11 @@ Why these numbers: local vegetables sell for roughly AED 4 to 9 per kg in UAE sh
 
 ## 5. Proof
 
-**TODO: fill these in as they happen.** Keep names out of the repository: use roles ("chef, restaurant in Dubai").
+Keep names out of the repository: use roles ("chef, restaurant in Dubai").
 
 | Evidence | Where | Status |
 | --- | --- | --- |
-| At least 2 testers used the working core, with written feedback | `proof/user-tests/` | TODO |
+| At least 2 testers used the working core, with written feedback | `proof/user-tests/` | Done (`tester-1.md`, `tester-2.md`) |
 | Short recording of the core being used | `proof/` or a linked video | TODO |
 | Interviews with chefs and farmers: what they pay now, what they would pay | `proof/interviews/` | TODO |
 | Letter or email from an Al Dhafra farm or partner about this project | `proof/partnership/` | Optional, TODO |
