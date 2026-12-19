@@ -3,6 +3,7 @@
 Everything needed to check the submission is on this page. Track 2: Community.
 
 - Demo Video : https://youtu.be/lw0Wrx4qNsc
+- Pitch deck (8 slides): https://nabeelcookz.github.io/liwa-rows/deck/
 - Live prototype: https://nabeelcookz.github.io/liwa-rows/app/
 - Main README: [README.md](README.md)
 - Real-user evidence: [proof/user-tests/](proof/user-tests/)

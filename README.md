@@ -8,6 +8,8 @@ Tatweer Hackathon Edition 2 · Track 2: Community ("From visitors to opportunity
 
 **[Watch the pitch video (1:30)](https://youtu.be/lw0Wrx4qNsc)**
 
+**[Open the pitch deck (8 slides)](https://nabeelcookz.github.io/liwa-rows/deck/)**
+
 ![Liwa Rows live demo](docs/demo.png)
 
 > Prototype status: the farms, restaurants and prices in the app are demo data, and the soil sensor readings are simulated. The booking flow, the three role views, the photo record and the tamper check all run for real in the browser. [JUDGES.md](JUDGES.md) lists what is real and what is simulated, part by part.
