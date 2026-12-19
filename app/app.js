@@ -9,8 +9,9 @@
 
   /* ---------- helpers ---------- */
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmtDate = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const fmtTime = iso => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const loc = () => (db.ui && db.ui.lang === 'ar') ? 'ar-AE-u-nu-latn' : 'en-GB';
+  const fmtDate = iso => new Date(iso).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtTime = iso => new Date(iso).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const aed = n => 'AED ' + Math.round(n).toLocaleString('en-US');
   const uid = p => p + Math.random().toString(36).slice(2, 8);
   function toast(msg) {
@@ -32,6 +33,7 @@
       checks: 'Checklist', healthy: 'Plants look healthy', pests: 'No pests or disease seen', irrigation: 'Irrigation working', sensorOk: 'Sensor in place and working',
       location: 'Add my location to this visit', saved: 'Saved to the row\'s record', rowFor: 'Row for', lang: 'العربية',
       rowDays: 'Row day requests', rowDayFor: 'guests from', confirmDay: 'Confirm row day',
+      confirmDecline: 'Decline this booking? The restaurant would have to send a new request.', termsFarm: 'If a crop fails, you replant when the season allows. You still receive the reservation fee, and the restaurant pays per kg only for what is delivered.',
       acceptedMsg: 'Accepted. Log the planting when it goes in.', dayMsg: 'Row day confirmed and added to the record.', kgMsg: 'Enter the weight in kg.', noGeo: 'Location not available; saving without it.', kgMax: 'That is more than one row can give in one harvest. Check the weight (200 kg at most).'
     },
     ar: {
@@ -45,12 +47,37 @@
       checks: 'قائمة الفحص', healthy: 'النباتات بحالة جيدة', pests: 'لا آفات أو أمراض', irrigation: 'الري يعمل', sensorOk: 'الحساس في مكانه ويعمل',
       location: 'أضف موقعي إلى هذه الزيارة', saved: 'حُفظ في سجل الصف', rowFor: 'صف لـ', lang: 'English',
       rowDays: 'طلبات يوم الصف', rowDayFor: 'ضيوف من', confirmDay: 'تأكيد يوم الصف',
+      confirmDecline: 'رفض هذا الحجز؟ سيحتاج المطعم إلى إرسال طلب جديد.', termsFarm: 'إذا فشل المحصول فإنك تعيد الزراعة عندما يسمح الموسم. وتستلم رسوم حجز الصف في كل الأحوال، ولا يدفع المطعم عن الكيلوغرام إلا ما سُلِّم فعلاً.',
       acceptedMsg: 'تم القبول. سجّل الزراعة عند تنفيذها.', dayMsg: 'تم تأكيد يوم الصف وأُضيف إلى السجل.', kgMsg: 'أدخل الوزن بالكيلوغرام.', noGeo: 'الموقع غير متاح؛ سيُحفظ بدونه.', kgMax: 'هذا أكثر مما يعطيه صف واحد في حصاد واحد. تحقق من الوزن (٢٠٠ كغ كحد أقصى).'
     }
   };
   const tr = k => (T[db.ui.lang] || T.en)[k] || T.en[k] || k;
   // display-only Arabic for farm and row-keeper screens; stored record values stay English so hashes are unchanged
   const AR = {"Cherry tomatoes": "طماطم كرزية", "Cucumbers": "خيار", "Rocket (jarjeer)": "جرجير", "Mint": "نعناع", "Coriander": "كزبرة", "Okra": "بامية", "Zucchini": "كوسا", "Heritage tomatoes": "طماطم بلدية", "Capsicum": "فلفل رومي", "Eggplant": "باذنجان", "Dill": "شبت", "Lettuce": "خس", "Purslane (baqla)": "بقلة", "Radish": "فجل", "Spinach": "سبانخ", "Demo farm A": "المزرعة التجريبية أ", "Demo farm B": "المزرعة التجريبية ب", "Demo farm C": "المزرعة التجريبية ج", "Mezaira'a, Liwa": "مزيرعة، ليوا", "Hamim, Liwa": "حميم، ليوا", "Arada, Liwa": "عرادة، ليوا", "Demo restaurant, Dubai": "مطعم تجريبي، دبي", "Waiting for the farm": "بانتظار المزرعة", "Accepted, not planted yet": "مقبول، لم يُزرع بعد", "Growing": "قيد النمو", "Harvesting": "قيد الحصاد", "Declined by the farm": "رفضته المزرعة", "season": "موسم", "4 weeks": "٤ أسابيع", "Monday": "الاثنين", "Tuesday": "الثلاثاء", "Wednesday": "الأربعاء", "Thursday": "الخميس", "Friday": "الجمعة", "Saturday": "السبت", "Sunday": "الأحد", "Irrigation": "ري", "Compost": "سماد عضوي", "Manure": "روث", "Fertiliser": "سماد", "Neem oil spray": "رش زيت النيم", "Other pest control": "مكافحة آفات أخرى", "Other": "أخرى", "Seedlings transplanted": "نُقلت الشتلات", "40 kg, 2 L, 30 minutes": "٤٠ كغ، لترين، ٣٠ دقيقة", "Restaurant": "المطعم", "Farm": "المزرعة", "Row keeper": "مسؤول الصف", "Live record": "السجل المباشر"};
+
+  Object.assign(AR, {
+    '← Back': '→ رجوع', 'row to be assigned': 'سيُحدَّد الصف', 'trial month': 'شهر تجريبي', 'full season': 'موسم كامل',
+    'Menu card': 'بطاقة القائمة', 'Download record': 'تنزيل السجل', 'Row status': 'حالة الصف', 'Requested': 'مطلوب', 'Accepted': 'مقبول',
+    'harvested so far': 'تم حصاده حتى الآن', 'photos': 'صور', 'delivery day': 'يوم التسليم', 'Harvest on its way': 'الحصاد في الطريق',
+    'Confirm delivery received': 'تأكيد استلام التوصيل', 'Photos from the row': 'صور من الصف',
+    'No photos yet. The row keeper adds them on each visit.': 'لا توجد صور بعد. يضيفها مسؤول الصف في كل زيارة.',
+    'location saved': 'تم حفظ الموقع', 'Example photo, not this row.': 'صورة مثال وليست من هذا الصف.', 'Example photo': 'صورة مثال', 'Row photo taken': 'صورة الصف بتاريخ',
+    'Harvests': 'الحصاد', 'total so far': 'المجموع حتى الآن', 'Date': 'التاريخ', 'Crop': 'المحصول', 'No harvest yet.': 'لا حصاد بعد.',
+    'Soil sensor': 'حساس التربة', 'Simulated readings': 'قراءات محاكاة', 'Full record and tamper check': 'السجل الكامل وفحص التلاعب', 'Check the record': 'افحص السجل',
+    'tamper note': 'سجل مقاوم للتلاعب: يحمل كل إدخال بصمة للإدخال الذي قبله، فإذا عُدِّل إدخال قديم يفشل الفحص ويُظهر مكانه. يثبت الفحص أن الإدخالات لم تتغير بعد حفظها، ولا يثبت أنها كانت صحيحة عند إدخالها. وفي هذا النموذج يبقى السجل على هذا الجهاز فقط.',
+    'Record intact.': 'السجل سليم.', 'the link to the entry before it is broken': 'الرابط مع الإدخال السابق مكسور', 'it was changed after it was saved': 'تم تغييره بعد حفظه',
+    'Checked': 'تم الفحص', 'Sensor': 'الحساس', 'demo': 'تجريبي',
+    'Soil moisture': 'رطوبة التربة', 'Soil temperature': 'حرارة التربة', 'Soil salinity (EC)': 'ملوحة التربة (EC)',
+    'No sensor readings yet. Readings appear once the sensor is installed.': 'لا توجد قراءات بعد. تظهر القراءات بعد تركيب الحساس.',
+    'Last reading': 'آخر قراءة', 'simulated sensor': 'حساس محاكى', '(no hardware connected yet)': '(لم يُوصَل أي جهاز بعد)',
+    '7-day range': 'المدى خلال 7 أيام', 'Simulated sensor: a new reading every 5 seconds': 'حساس محاكى: قراءة جديدة كل 5 ثوانٍ',
+    'Row day: visit your row': 'يوم الصف: زر صفّك',
+    'Bring your team and diners to Liwa to harvest the row with the farm family. The row keeper guides the visit.': 'أحضر فريقك وضيوفك إلى ليوا لحصاد الصف مع عائلة المزرعة. يرشدكم مسؤول الصف في الزيارة.',
+    'Guests': 'الضيوف', 'Note (optional)': 'ملاحظة (اختياري)', 'Request a row day': 'اطلب يوم صف',
+    'Delivery confirmed and added to the record.': 'تم تأكيد التوصيل وأُضيف إلى السجل.',
+    'Row day requested. Switch to Farm to confirm it.': 'تم طلب يوم الصف. انتقل إلى المزرعة لتأكيده.',
+    'Choose a date and the number of guests.': 'اختر التاريخ وعدد الضيوف.', 'Received.': 'تم الاستلام.', 'Row not found.': 'لم يُعثر على الصف.'
+  });
   const L = s => db.ui.lang !== 'ar' ? s : AR[s] || String(s).replace(/^Row (\d+)$/, 'الصف $1');
   const crops = r => r.crops.map(L).join(db.ui.lang === 'ar' ? '، ' : ', ');
 
@@ -215,24 +242,40 @@
 
   function sensorBlock(rowId) {
     ensureSensor(rowId);
-    const S = (db.sensor[rowId] || []);
-    if (!S.length) return '<div class="empty">No sensor readings yet. Readings appear once the sensor is installed.</div>';
+    const A = db.ui.lang === 'ar', S = (db.sensor[rowId] || []);
+    if (!S.length) return `<div class="empty">${L('No sensor readings yet. Readings appear once the sensor is installed.')}</div>`;
     const last = S.at(-1);
     const recent = S.filter(r => Date.parse(r.t) > Date.now() - 7 * DAY);
     const few = recent.length < 6;
-    const range = k => { if (few) return `collecting readings (${recent.length} so far)`; const v = recent.map(r => r[k]); return `7-day range ${Math.min(...v)}–${Math.max(...v)}`; };
+    const range = k => { if (few) return A ? `نجمع القراءات (${recent.length} حتى الآن)` : `collecting readings (${recent.length} so far)`; const v = recent.map(r => r[k]); return `${L('7-day range')} ${Math.min(...v)}–${Math.max(...v)}`; };
     return `
       <div class="sensors">
-        <div class="sensor"><div class="muted">Soil moisture</div><div class="val">${last.moisture}<small> %</small></div>${sparkline(recent.map(r => r.moisture), 'var(--blue)')}<div class="muted">${range('moisture')}${few ? '' : ' %'}</div></div>
-        <div class="sensor"><div class="muted">Soil temperature</div><div class="val">${last.tempC}<small> °C</small></div>${sparkline(recent.map(r => r.tempC), 'var(--amber)')}<div class="muted">${range('tempC')}${few ? '' : ' °C'}</div></div>
-        <div class="sensor"><div class="muted">Soil salinity (EC)</div><div class="val">${last.ec}<small> dS/m</small></div>${sparkline(recent.map(r => r.ec), 'var(--green)')}<div class="muted">${range('ec')}${few ? '' : ' dS/m'}</div></div>
+        <div class="sensor"><div class="muted">${L('Soil moisture')}</div><div class="val">${last.moisture}<small> %</small></div>${sparkline(recent.map(r => r.moisture), 'var(--blue)')}<div class="muted">${range('moisture')}${few ? '' : ' %'}</div></div>
+        <div class="sensor"><div class="muted">${L('Soil temperature')}</div><div class="val">${last.tempC}<small> °C</small></div>${sparkline(recent.map(r => r.tempC), 'var(--amber)')}<div class="muted">${range('tempC')}${few ? '' : ' °C'}</div></div>
+        <div class="sensor"><div class="muted">${L('Soil salinity (EC)')}</div><div class="val">${last.ec}<small> dS/m</small></div>${sparkline(recent.map(r => r.ec), 'var(--green)')}<div class="muted">${range('ec')}${few ? '' : ' dS/m'}</div></div>
       </div>
-      <p class="muted" style="margin:8px 0 0"><span class="live-dot" aria-hidden="true"></span> Last reading ${fmtTime(last.t)}${last.simulated ? ' · <b>simulated sensor</b> (no hardware connected yet)' : ''}</p>`;
+      <p class="muted" style="margin:8px 0 0"><span class="live-dot" aria-hidden="true"></span> ${L('Last reading')} ${fmtTime(last.t)}${last.simulated ? ` · <b>${L('simulated sensor')}</b> ${L('(no hardware connected yet)')}` : ''}</p>`;
   }
 
   /* ---------- describing record entries ---------- */
   function describe(e) {
-    const d = e.data || {};
+    const d = e.data || {}, A = db.ui.lang === 'ar';
+    if (A) {
+      const bad = e.type === 'visit' ? ['healthy', 'pests', 'irrigation', 'sensorOk'].filter(k => (d.checks || {})[k] === false) : [];
+      switch (e.type) {
+        case 'booked': return `<b>تم حجز الصف</b> بواسطة <bdi>${esc(L(d.restaurant))}</bdi> · <bdi>${esc((d.crops || []).map(L).join('، '))}</bdi> · ${d.plan === 'trial' ? 'تجربة لأربعة أسابيع' : 'موسم'} · التسليم يوم ${esc(L(d.deliveryDay))}`;
+        case 'accepted': return `<b>قبلت المزرعة</b> · <bdi>${esc(L(d.farm))}، ${esc(L(d.row))}</bdi>`;
+        case 'declined': return `<b>رفضت المزرعة</b>${d.note ? ' · ' + esc(d.note) : ''}`;
+        case 'planted': return `<b>تمت الزراعة</b> <bdi>${esc(L(d.crop))}</bdi>${d.note ? ' · ' + esc(L(d.note)) : ''}`;
+        case 'input': return `<b>إدخال</b> ${esc(L(d.kind))}${d.amount ? ' · ' + esc(L(d.amount)) : ''}${d.organic ? ' · <span class="pill green">عضوي أو طبيعي</span>' : ''}${d.note ? ' · ' + esc(d.note) : ''}`;
+        case 'visit': return `<b>زيارة مسؤول الصف</b> · ${bad.length ? `<span class="pill sand">${bad.length} ${bad.length > 1 ? 'مشكلات' : 'مشكلة'} مسجلة</span>` : '<span class="pill green">اجتازت كل الفحوصات</span>'}${d.photo ? ' · صورة' : ''}${d.geo ? ` · الموقع <span class="mono">${d.geo.lat.toFixed(4)}, ${d.geo.lon.toFixed(4)}</span>` : ''}${d.note ? '<br>' + esc(d.note) : ''}`;
+        case 'harvest': return `<b>حصاد</b> <bdi>${esc(L(d.crop))}</bdi> · ${Number(d.kg).toFixed(1)} كغ`;
+        case 'rowday': return `<b>طلب يوم صف</b> · ${esc(d.date)} · ${Number(d.guests)} ضيفاً (الطاهي والفريق والضيوف)${d.note ? ' · ' + esc(d.note) : ''}`;
+        case 'rowday-confirmed': return `<b>أكدت المزرعة يوم الصف</b> · ${esc(d.date)} · يرشد مسؤول الصف الزيارة`;
+        case 'delivered': return `<b>استلم المطعم التوصيل</b>${d.note ? ' · ' + esc(L(d.note)) : ''}`;
+        default: return `<b>${esc(e.type)}</b>`;
+      }
+    }
     switch (e.type) {
       case 'booked': return `<b>Row booked</b> by ${esc(d.restaurant)} · ${esc((d.crops || []).join(', '))} · ${d.plan === 'trial' ? '4-week trial' : 'season'} · deliveries on ${esc(d.deliveryDay)}`;
       case 'accepted': return `<b>Farm accepted</b> · ${esc(d.farm)}, ${esc(d.row)}`;
@@ -266,7 +309,7 @@
   }
   const bannerEl = document.querySelector('.demo-banner p'), bannerEn = bannerEl.innerHTML;
   function chromeLang(view) {
-    const ar = db.ui.lang === 'ar' && ['farm', 'keeper', 'log'].includes(view);
+    const ar = db.ui.lang === 'ar' && ['farm', 'keeper', 'log', 'row'].includes(view);
     const en = { restaurant: 'Restaurant', farm: 'Farm', keeper: 'Row keeper', record: 'Live record' };
     document.querySelectorAll('.roles a').forEach(a => { a.textContent = ar ? AR[en[a.dataset.role]] : en[a.dataset.role]; });
     document.documentElement.lang = ar ? 'ar' : 'en';
@@ -345,7 +388,7 @@
       <table class="fee">${x.parts.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${aed(v)}</td></tr>`).join('')}
       ${x.discount ? `<tr><td>First month: no reservation fee (the platform pays it to the farm)</td><td>− ${aed(x.discount)}</td></tr>` : ''}
       <tr class="total"><td>Per month</td><td>${aed(x.total)}</td></tr></table>
-      <p class="muted" style="margin:8px 0 0">You pay mainly for what is delivered: if the row gives less, you pay less. ${aed(x.toLiwa)} of it stays in Liwa with the farm family and the row keeper. Local vegetables cost roughly AED 4–9 per kg in UAE shops; the extra pays for a row grown only for you, with photos and delivery. <b>Illustrative prices</b> until we have interviewed chefs and farmers.</p></details>`;
+      <p class="muted" style="margin:8px 0 0">You pay mainly for what is delivered: if the row gives less, you pay less. ${aed(x.toLiwa)} of it stays in Liwa with the farm family and the row keeper. Local vegetables cost roughly AED 4–9 per kg in UAE shops; the extra pays for a row grown only for you, with photos and delivery. <b>Illustrative prices:</b> a restaurant owner and a farm owner have reviewed them, and they are not quotes.</p></details>`;
   }
 
   function viewBook(farmId) {
@@ -371,7 +414,13 @@
           <p class="muted" style="margin:0 0 14px">Deliveries come every Thursday in a shared chilled van.</p>
           <button class="btn primary big" type="submit">Book this row</button>
         </form>
-        <div class="card" id="feecard"><h2>What it costs</h2><div id="feetable">${feeTable('trial')}</div></div>
+        <div class="card" id="feecard"><h2>What it costs</h2><div id="feetable">${feeTable('trial')}</div>
+          <h3 style="margin-top:20px">If something goes wrong</h3>
+          <ul class="terms" style="margin:8px 0;padding-left:18px">
+            <li>If a crop fails because of weather, heat or pests, the farm replants when the season allows. You pay per kg only for what is delivered, and you can end the plan after a month with no harvest.</li>
+            <li>If a weekly delivery is more than a day late, that drop's ${aed(db.prices.deliveryPerDrop)} delivery charge is not billed.</li>
+            <li>Every harvest, photo and delivery goes into the row's record, so both sides can see what happened.</li></ul>
+          <p class="muted small" style="margin:0">Proposed terms for the pilot. We will agree final terms with each farm and restaurant.</p></div>
       </div>`;
   }
 
@@ -406,62 +455,65 @@
   }
 
   function viewRow(id) {
-    const r = rowOf(id); if (!r) return '<p>Row not found. <a href="#/restaurant">Back</a></p>';
-    const f = farmOf(r.farmId), st = statusOf(id), L = logOf(id);
+    const r = rowOf(id); if (!r) return `<p>${L('Row not found.')} <a href="#/restaurant">${L('← Back')}</a></p>`;
+    const A = db.ui.lang === 'ar';
+    const f = farmOf(r.farmId), st = statusOf(id), LG = logOf(id);
     const role = db.ui.tour && db.ui.tour.rowId === id ? 'restaurant' : (db.ui.role || 'restaurant'); setRoleNav('record');
     document.querySelector('[data-role=record]').href = '#/row/' + id;
-    const photos = L.filter(e => e.type === 'visit' && (e.data.photo || e.data.photoKey));
-    const harvests = L.filter(e => e.type === 'harvest');
+    const photos = LG.filter(e => e.type === 'visit' && (e.data.photo || e.data.photoKey));
+    const harvests = LG.filter(e => e.type === 'harvest');
     const totalKg = harvests.reduce((s, e) => s + Number(e.data.kg || 0), 0);
     const stepIdx = STEPS.indexOf(st);
-    const lastHarvest = harvests.at(-1), lastDelivered = L.filter(e => e.type === 'delivered').at(-1);
+    const lastHarvest = harvests.at(-1), lastDelivered = LG.filter(e => e.type === 'delivered').at(-1);
     const canConfirm = lastHarvest && (!lastDelivered || lastDelivered.i < lastHarvest.i);
     const back = role === 'farm' ? '#/farm' : role === 'keeper' ? '#/keeper' : '#/restaurant';
-    return `
-      <a href="${back}" class="muted no-print">← Back</a>
+    const kgU = A ? 'كغ' : 'kg';
+    return `<div dir="${A ? 'rtl' : 'ltr'}" lang="${db.ui.lang}">
+      <a href="${back}" class="muted no-print">${L('← Back')}</a>
       <div class="row-head">
-        <div><div class="kicker">${esc(r.restaurant)}'s row</div><h1>${esc(f.name)} · ${esc(r.label || 'row to be assigned')}</h1>
-        <div class="muted">${esc(f.area)} · ${esc(r.crops.join(', '))} · ${r.plan === 'trial' ? 'trial month' : 'full season'} · deliveries on ${esc(r.deliveryDay)}</div></div>
-        <div class="btns no-print"><a class="btn" href="#/card/${r.id}">Menu card</a><button class="btn" id="dl">Download record</button></div>
+        <div><div class="kicker">${A ? `صف <bdi>${esc(L(r.restaurant))}</bdi>` : `${esc(r.restaurant)}'s row`}</div><h1><bdi>${esc(L(f.name))}</bdi> · <bdi>${esc(L(r.label || 'row to be assigned'))}</bdi></h1>
+        <div class="muted"><bdi>${esc(L(f.area))}</bdi> · <bdi>${esc(crops(r))}</bdi> · ${L(r.plan === 'trial' ? 'trial month' : 'full season')} · ${A ? 'التسليم يوم' : 'deliveries on'} ${esc(L(r.deliveryDay))}</div></div>
+        <div class="btns no-print"><a class="btn" href="#/card/${r.id}">${L('Menu card')}</a><button class="btn" id="dl">${L('Download record')}</button>${langButton()}</div>
       </div>
-      <div class="steps" aria-label="Row status">${st === 'declined' ? '<span class="now">Declined by the farm</span>' : STEPS.map((s, i) => `<span class="${i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}">${STEP_LABEL[s]}</span>`).join('')}</div>
+      <div class="steps" aria-label="${L('Row status')}">${st === 'declined' ? `<span class="now">${L('Declined by the farm')}</span>` : STEPS.map((s, i) => `<span class="${i < stepIdx ? 'done' : i === stepIdx ? 'now' : ''}">${L(STEP_LABEL[s])}</span>`).join('')}</div>
 
-      <div class="grid summary-stats section"><div class="stat"><b>${totalKg.toFixed(1)} kg</b><span>harvested so far</span></div><div class="stat"><b>${photos.length}</b><span>photos</span></div><div class="stat"><b>${esc(r.deliveryDay)}</b><span>delivery day</span></div></div>
+      <div class="grid summary-stats section"><div class="stat"><b>${totalKg.toFixed(1)} ${kgU}</b><span>${L('harvested so far')}</span></div><div class="stat"><b>${photos.length}</b><span>${L('photos')}</span></div><div class="stat"><b>${esc(L(r.deliveryDay))}</b><span>${L('delivery day')}</span></div></div>
 
-      ${role === 'restaurant' && canConfirm ? `<div class="card section no-print" style="border-color:var(--green)"><div class="row-head"><div><h3>Harvest on its way</h3><div class="muted">${esc(lastHarvest.data.crop)} · ${Number(lastHarvest.data.kg).toFixed(1)} kg, harvested ${fmtDate(lastHarvest.t)}</div></div><button class="btn primary" id="confirm">Confirm delivery received</button></div></div>` : ''}
+      ${role === 'restaurant' && canConfirm ? `<div class="card section no-print" style="border-color:var(--green)"><div class="row-head"><div><h3>${L('Harvest on its way')}</h3><div class="muted"><bdi>${esc(L(lastHarvest.data.crop))}</bdi> · ${Number(lastHarvest.data.kg).toFixed(1)} ${kgU}, ${A ? 'تم الحصاد' : 'harvested'} ${fmtDate(lastHarvest.t)}</div></div><button class="btn primary" id="confirm">${L('Confirm delivery received')}</button></div></div>` : ''}
 
       ${rowDayBlock(r, role, st)}
 
-      <section class="section card"><h2>Photos from the row</h2>
-        ${photos.length ? `<div class="photos">${photos.slice().reverse().map(e => { const ex = e.data.photoKey && PHOTOS[e.data.photoKey]; return `<figure class="photo${ex ? ' pic' : ''}" style="margin:0" tabindex="0"><img src="${ex ? ex.src : e.data.photo}" alt="${ex ? 'Example photo: ' + esc(ex.alt) : 'Row photo taken ' + fmtTime(e.t)}" loading="lazy"><div>${fmtTime(e.t)}${e.data.geo ? ' · location saved' : ''}${ex ? `<br><span class="muted">Example photo, not this row.</span>` : ''}</div>${ex ? `<figcaption>Photo: ${esc(ex.credit)}</figcaption>` : ''}</figure>`; }).join('')}</div>` : '<div class="empty">No photos yet. The row keeper adds them on each visit.</div>'}
+      <section class="section card"><h2>${L('Photos from the row')}</h2>
+        ${photos.length ? `<div class="photos">${photos.slice().reverse().map(e => { const ex = e.data.photoKey && PHOTOS[e.data.photoKey]; return `<figure class="photo${ex ? ' pic' : ''}" style="margin:0" tabindex="0"><img src="${ex ? ex.src : e.data.photo}" alt="${ex ? L('Example photo') + ': ' + esc(ex.alt) : L('Row photo taken') + ' ' + fmtTime(e.t)}" loading="lazy"><div>${fmtTime(e.t)}${e.data.geo ? ' · ' + L('location saved') : ''}${ex ? `<br><span class="muted">${L('Example photo, not this row.')}</span>` : ''}</div>${ex ? `<figcaption>Photo: ${esc(ex.credit)}</figcaption>` : ''}</figure>`; }).join('')}</div>` : `<div class="empty">${L('No photos yet. The row keeper adds them on each visit.')}</div>`}
       </section>
 
-      <section class="section card"><div class="row-head"><h2>Harvests</h2><div class="stat" style="text-align:right"><b>${totalKg.toFixed(1)} kg</b><span>total so far</span></div></div>
-        ${harvests.length ? `<table class="simple"><thead><tr><th>Date</th><th>Crop</th><th class="num">kg</th></tr></thead><tbody>${harvests.slice().reverse().map(e => `<tr><td>${fmtDate(e.t)}</td><td>${esc(e.data.crop)}</td><td class="num">${Number(e.data.kg).toFixed(1)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No harvest yet.</div>'}
+      <section class="section card"><div class="row-head"><h2>${L('Harvests')}</h2><div class="stat" style="text-align:${A ? 'left' : 'right'}"><b>${totalKg.toFixed(1)} ${kgU}</b><span>${L('total so far')}</span></div></div>
+        ${harvests.length ? `<table class="simple"><thead><tr><th>${L('Date')}</th><th>${L('Crop')}</th><th class="num">${kgU}</th></tr></thead><tbody>${harvests.slice().reverse().map(e => `<tr><td>${fmtDate(e.t)}</td><td><bdi>${esc(L(e.data.crop))}</bdi></td><td class="num">${Number(e.data.kg).toFixed(1)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">${L('No harvest yet.')}</div>`}
       </section>
 
-      <details class="section card more"><summary><h2>Soil sensor</h2><span class="muted">Simulated readings</span></summary><div class="row-head"><span class="muted" id="simnote"></span></div><div id="sensors">${sensorBlock(id)}</div></details>
+      <details class="section card more"><summary><h2>${L('Soil sensor')}</h2><span class="muted">${L('Simulated readings')}</span></summary><div class="row-head"><span class="muted" id="simnote"></span></div><div id="sensors">${sensorBlock(id)}</div></details>
 
-      <details class="section card more" id="recordbox"><summary><h2>Full record and tamper check</h2><span class="muted">${L.length} entries</span></summary>
-        <div class="row-head"><span></span><button class="btn small no-print" id="verify">Check the record</button></div>
-        <p class="muted" style="margin-top:0">Tamper-evident: every entry carries a fingerprint of the entry before it, so if an old entry is edited the check below fails and shows where. It proves entries were not changed after saving, not that they were true when entered; in this prototype the record lives on this device only.</p>
+      <details class="section card more" id="recordbox"><summary><h2>${L('Full record and tamper check')}</h2><span class="muted">${LG.length} ${A ? (LG.length >= 3 && LG.length <= 10 ? 'إدخالات' : 'إدخالاً') : 'entries'}</span></summary>
+        <div class="row-head"><span></span><button class="btn small no-print" id="verify">${L('Check the record')}</button></div>
+        <p class="muted" style="margin-top:0">${A ? AR['tamper note'] : 'Tamper-evident: every entry carries a fingerprint of the entry before it, so if an old entry is edited the check below fails and shows where. It proves entries were not changed after saving, not that they were true when entered; in this prototype the record lives on this device only.'}</p>
         <div id="verifyout" aria-live="polite"></div>
-        <ol class="record">${L.slice().reverse().map((e, n) => `<li data-i="${e.i}" style="--n:${Math.min(n, 8)}"><div><time datetime="${e.t}">${fmtTime(e.t)}</time><div class="who">${WHO[e.by] || esc(e.by)}${e.data && e.data.demo ? ' · demo' : ''}</div></div><div>${describe(e)}<div class="hash">#${e.i} · SHA-256 ${e.hash.slice(0, 16)}…</div></div></li>`).join('')}</ol>
-      </details>`;
+        <ol class="record">${LG.slice().reverse().map((e, n) => `<li data-i="${e.i}" style="--n:${Math.min(n, 8)}"><div><time datetime="${e.t}">${fmtTime(e.t)}</time><div class="who">${L(WHO[e.by] || esc(e.by))}${e.data && e.data.demo ? ' · ' + L('demo') : ''}</div></div><div>${describe(e)}<div class="hash" dir="ltr">#${e.i} · SHA-256 ${e.hash.slice(0, 16)}…</div></div></li>`).join('')}</ol>
+      </details></div>`;
   }
 
   function rowDayBlock(r, role, st) {
     if (!['accepted', 'growing', 'harvesting'].includes(st)) return '';
-    const L = logOf(r.id);
-    const req = L.filter(e => e.type === 'rowday').at(-1);
-    const conf = req && L.find(e => e.type === 'rowday-confirmed' && e.i > req.i);
-    const status = req ? (conf ? `<span class="pill green">Confirmed for ${esc(req.data.date)}</span>` : `<span class="pill sand">Requested for ${esc(req.data.date)}, waiting for the farm</span>`) : '';
+    const A = db.ui.lang === 'ar';
+    const LG = logOf(r.id);
+    const req = LG.filter(e => e.type === 'rowday').at(-1);
+    const conf = req && LG.find(e => e.type === 'rowday-confirmed' && e.i > req.i);
+    const status = req ? (conf ? `<span class="pill green">${A ? 'مؤكد ليوم' : 'Confirmed for'} ${esc(req.data.date)}</span>` : `<span class="pill sand">${A ? `مطلوب ليوم ${esc(req.data.date)}، بانتظار المزرعة` : `Requested for ${esc(req.data.date)}, waiting for the farm`}</span>`) : '';
     const form = role === 'restaurant' && !(req && !conf) ? `<form id="rowdayform" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end;margin-top:12px">
-        <label class="field" style="margin:0"><span>Date</span><input type="date" name="date" required></label>
-        <label class="field" style="margin:0"><span>Guests</span><input type="number" name="guests" min="1" max="40" value="8" required></label>
-        <label class="field" style="margin:0"><span>Note (optional)</span><input type="text" name="note" placeholder="Harvest lunch for regulars"></label>
-        <button class="btn primary" type="submit">Request a row day</button></form>` : '';
-    return `<section class="section card no-print"><div class="row-head"><div><h2>Row day: visit your row</h2><p class="muted" style="margin:0">Bring your team and diners to Liwa to harvest the row with the farm family. The row keeper guides the visit.</p></div>${status}</div>${form}</section>`;
+        <label class="field" style="margin:0"><span>${L('Date')}</span><input type="date" name="date" required></label>
+        <label class="field" style="margin:0"><span>${L('Guests')}</span><input type="number" name="guests" min="1" max="40" value="8" required></label>
+        <label class="field" style="margin:0"><span>${L('Note (optional)')}</span><input type="text" name="note" placeholder="${A ? 'غداء حصاد لضيوفنا الدائمين' : 'Harvest lunch for regulars'}"></label>
+        <button class="btn primary" type="submit">${L('Request a row day')}</button></form>` : '';
+    return `<section class="section card no-print"><div class="row-head"><div><h2>${L('Row day: visit your row')}</h2><p class="muted" style="margin:0">${L('Bring your team and diners to Liwa to harvest the row with the farm family. The row keeper guides the visit.')}</p></div>${status}</div>${form}</section>`;
   }
 
   function bindRow(id) {
@@ -472,36 +524,38 @@
       out.className = 'verify-banner ' + (v.ok ? 'good' : 'bad');
       document.querySelectorAll('.record li').forEach(li => li.classList.toggle('broken', !v.ok && +li.dataset.i === v.at));
       if (!v.ok) { const box = document.getElementById('recordbox'); if (box) box.open = true; }
-      out.innerHTML = v.ok ? `<span class="verify-ok">Record intact.</span> ${v.count} entries checked, none changed since they were saved.` : `<span class="verify-bad">Record broken at entry #${v.at}:</span> ${esc(v.why)}.`;
+      const A = db.ui.lang === 'ar';
+      out.innerHTML = v.ok ? (A ? `<span class="verify-ok">${L('Record intact.')}</span> تم فحص ${v.count} ${v.count >= 3 && v.count <= 10 ? 'إدخالات' : 'إدخالاً'} ولم يتغير أي منها منذ حفظه.` : `<span class="verify-ok">Record intact.</span> ${v.count} entries checked, none changed since they were saved.`) : (A ? `<span class="verify-bad">السجل مكسور عند الإدخال رقم ${v.at}:</span> ${esc(L(v.why))}.` : `<span class="verify-bad">Record broken at entry #${v.at}:</span> ${esc(v.why)}.`);
     };
     document.getElementById('verify').addEventListener('click', () => {
       runVerify();
       out.animate([{ transform: 'scale(0.98)', opacity: 0.7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220 });
       const list = document.querySelector('.record');
       [list, out].forEach(el => { el.classList.remove('sweep'); void el.offsetWidth; el.classList.add('sweep'); });
-      out.insertAdjacentHTML('beforeend', ` <span class="mono">Checked ${new Date().toLocaleTimeString('en-GB')}</span>`);
+      out.insertAdjacentHTML('beforeend', ` <span class="mono">${L('Checked')} ${new Date().toLocaleTimeString(loc())}</span>`);
       out.scrollIntoView({ block: 'nearest' });
     });
     runVerify();
+    bindLang();
     document.getElementById('dl').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ row: r, farm: farmOf(r.farmId), record: logOf(id), sensor: db.sensor[id] || [], verified: verify(id) }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `liwa-rows-${id}-record.json`; a.click(); URL.revokeObjectURL(a.href);
     });
     const c = document.getElementById('confirm');
-    if (c) c.addEventListener('click', () => { addEntry(id, 'delivered', 'restaurant', { note: 'Received.' }); toast('Delivery confirmed and added to the record.'); render(); });
+    if (c) c.addEventListener('click', () => { addEntry(id, 'delivered', 'restaurant', { note: 'Received.' }); toast(L('Delivery confirmed and added to the record.')); render(); });
     const rd = document.getElementById('rowdayform');
     if (rd) {
       rd.date.min = new Date(Date.now() + DAY).toISOString().slice(0, 10);
       rd.addEventListener('submit', ev => {
         ev.preventDefault();
         const guests = parseInt(rd.guests.value, 10);
-        if (!rd.date.value || !(guests > 0)) { toast('Choose a date and the number of guests.'); return; }
+        if (!rd.date.value || !(guests > 0)) { toast(L('Choose a date and the number of guests.')); return; }
         addEntry(id, 'rowday', 'restaurant', { date: rd.date.value, guests, note: rd.note.value.trim() });
-        toast('Row day requested. Switch to Farm to confirm it.'); render();
+        toast(L('Row day requested. Switch to Farm to confirm it.')); render();
       });
     }
     if (['growing', 'harvesting'].includes(statusOf(id))) {
-      document.getElementById('simnote').innerHTML = 'Simulated sensor: a new reading every 5 seconds';
+      document.getElementById('simnote').innerHTML = L('Simulated sensor: a new reading every 5 seconds');
       startSim(id, () => { const el = document.getElementById('sensors'); if (el) el.innerHTML = sensorBlock(id); else stopSim(); });
     }
   }
@@ -535,6 +589,13 @@
 
   function langButton() { return `<button class="btn small lang-toggle" id="lang">${tr('lang')}</button>`; }
 
+  // what the farm family receives each month: the reservation fee plus the per-kg price for what is delivered
+  function payoutText() {
+    const p = db.prices, kg = p.kgPerMonth, total = p.reservation + p.pricePerKg * kg, A = db.ui.lang === 'ar';
+    return A
+      ? `ستتقاضى نحو <b>${Math.round(total)} درهم</b> شهرياً: ${p.reservation} درهماً لحجز الصف، و${p.pricePerKg} دراهم عن كل كيلوغرام يُسلَّم (نحو ${kg} كغ).`
+      : `You would be paid about <b>${aed(total)}</b> a month: ${aed(p.reservation)} to reserve the row, plus ${aed(p.pricePerKg)} for each kg delivered (about ${kg} kg).`;
+  }
   function viewFarm() {
     db.ui.role = 'farm'; save(); setRoleNav('farm');
     const tr0 = db.ui.tour && db.ui.tour.rowId && rowOf(db.ui.tour.rowId);
@@ -549,6 +610,7 @@
       <label class="field" style="max-width:320px"><span>${tr('youAre')}</span><select id="farmpick">${db.farms.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(L(x.name))} · ${esc(L(x.area))}</option>`).join('')}</select></label>
       <section class="section"><h2>${tr('requests')}</h2>
         ${req.length ? `<div class="grid grid-2">${req.map(r => `<div class="card"><h3><bdi>${esc(L(r.restaurant))}</bdi></h3><div class="muted"><bdi>${esc(crops(r))}</bdi> · ${L(r.plan === 'trial' ? '4 weeks' : 'season')} · ${esc(L(r.deliveryDay))}</div>
+          <p class="payout">${payoutText()}</p><p class="muted small">${tr('termsFarm')}</p>
           <div class="btns" style="margin-top:12px"><button class="btn primary" data-accept="${r.id}">${tr('accept')}</button><button class="btn danger" data-decline="${r.id}">${tr('decline')}</button></div></div>`).join('')}</div>` : `<div class="empty">${tr('noRequests')}</div>`}
       </section>
       ${days.length ? `<section class="section"><h2>${tr('rowDays')}</h2><div class="grid grid-2">${days.map(({ r, q }) => `<div class="card"><h3><bdi>${esc(q.data.date)}</bdi> · ${Number(q.data.guests)} ${tr('rowDayFor')} <bdi>${esc(L(r.restaurant))}</bdi></h3><div class="muted"><bdi>${esc(L(r.label))}</bdi>${q.data.note ? ' · <bdi>' + esc(q.data.note) + '</bdi>' : ''}</div><div class="btns" style="margin-top:12px"><button class="btn primary" data-confirmday="${r.id}">${tr('confirmDay')}</button></div></div>`).join('')}</div></section>` : ''}
@@ -569,6 +631,7 @@
       addEntry(id, 'rowday-confirmed', 'farm', { date: q.data.date }); toast(tr('dayMsg')); render();
     }));
     document.querySelectorAll('[data-decline]').forEach(b => b.addEventListener('click', () => {
+      if (!confirm(tr('confirmDecline'))) return;
       const r = rowOf(b.dataset.decline); const f = farmOf(r.farmId); f.rowsFree += 1;
       addEntry(r.id, 'declined', 'farm', { note: '' }); render();
     }));
