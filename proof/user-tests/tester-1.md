@@ -40,3 +40,8 @@
 
 - Add clear failed-crop and late-delivery terms to the booking page.
 - Host row data on a shared server so menu card QR links load on diners' phones.
+
+## What we changed afterwards
+
+- Added failed-crop and late-delivery terms to the booking page, marked as proposed for the pilot.
+- Still open: a shared server so the menu-card link opens on a diner's phone.

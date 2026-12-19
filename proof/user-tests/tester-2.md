@@ -41,3 +41,10 @@
 - Display the farm's payout amount directly on each booking request.
 - Add a confirmation dialog before declining a booking.
 - Translate the row page fully into Arabic.
+
+## What we changed afterwards
+
+- The farm's payout now shows on each booking request.
+- Declining a booking now asks for confirmation.
+- The row page, record entries, sensor panel and tamper check now switch fully to Arabic.
+- Still open: a way for the farm to append a correction to the record.
