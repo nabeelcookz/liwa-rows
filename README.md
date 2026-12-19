@@ -6,7 +6,7 @@ Tatweer Hackathon Edition 2 · Track 2: Community ("From visitors to opportunity
 
 **[Open the live prototype](https://nabeelcookz.github.io/liwa-rows/app/)** (works on a phone, no account) · [Judges' notes: JUDGES.md](JUDGES.md) · [User tests](proof/user-tests/) · [Prior art](docs/PRIOR_ART.md)
 
-<!-- DEMO VIDEO: add the link on this line, for example: **[Watch the 3-minute demo](https://...)** -->
+**[Watch the 2-minute demo](https://youtu.be/lw0Wrx4qNsc)**
 
 ![Liwa Rows live demo](docs/demo.png)
 
